@@ -17,9 +17,15 @@ overrides:
   # 升级路径仍是等 vitepress 2.0 稳定版（当前 2.0.0-alpha，不上生产）。
   vite: "6.4.6"
 
-  # mermaid 11.17.2 声明 dompurify ^3.3.3，修复线为 3.4.17（含 CRITICAL 的 SAFE_FOR_TEMPLATES 绕过）。
-  # 3.4.17 落在原范围内，此处只是把 lockfile 里被钉住的 3.4.16 顶上去。
-  dompurify: "3.4.17"
+  # mermaid 11.17.2 声明 dompurify ^3.3.3。原钉在 3.4.17，但 2026-12 新披露两条 GHSA：
+  #   GHSA-qm7q-q8h9-jg8q（修复于 3.4.18）与 GHSA-hrxw-jjj6-2g2j（修复于 3.5.0）。
+  # 取 3.5.0 覆盖全部两条——3.4.18 只修前者，合了仍会被 osv 门禁拦下。
+  # mermaid 实际用到的是 DOMPurify.sanitize()，3.5.0 未变更该 API 签名（已跑 pnpm build 验证）。
+  dompurify: "3.5.0"
+
+  # ws 8.21.3 存在 GHSA-37g9-w4hg-h9qr（修复于 8.23.0）。
+  # 来源是 happy-dom / jsdom / vitest 的 dev-only 测试链路，不进构建产物。
+  ws: "8.23.0"
 
   # axios 1.21.1 声明 follow-redirects ^1.16.2，三条 GHSA 修复于 1.16.1/1.16.2。
   # 顶到 1.16.3 覆盖全部三条。

@@ -92,9 +92,21 @@ QQGroupCard            玩家群组卡片
 **④ 推送即上线**
 
 ```text
-PR         → 类型检查 + 单元测试 + 构建 + 产物体积检查 → 部署 GH Pages 预览
-push main  → 同样的检查 → 打包 site.tar.gz → scp 到线上服务器解包
+PR         → 类型检查 + 单元测试 + 路由审计 + 安全扫描 + 构建 + 产物体积检查（不部署预览）
+push dev   → 类型检查 + 构建 → 部署 GH Pages 预览（base=/MiragEdge-DocWeb/）
+push main  → 类型检查 + 单元测试 + 路由审计 + 安全扫描 + 构建 → 打包 site.tar.gz
+             → scp 到线上服务器解包 → 校验线上 buildId
+其他分支   → 不触发任何 CI
 ```
+
+> **CI 只在三种事件触发**：`push main`、`push dev`、`pull_request`。
+> feature 分支 push **不会跑任何 job**（`on.push.branches` 只有 `main` 与 `dev`），
+> 要验证改动请开 PR。
+>
+> **预览站点只在 push `dev` 时部署**，PR 与其他分支都不部署预览。
+> 想在合并前看渲染效果，把改动推到 `dev` 分支。
+> 线上发布后会校验 `https://miragedge.top/version.json` 的 `buildId` 与本次构建一致，
+> 不一致则部署 job 失败。
 
 所有 GitHub Actions 都**固定到 commit SHA**（不用可变的 `v5` 标签），避免上游被投毒时被动执行恶意代码。
 
@@ -258,7 +270,13 @@ git commit -m 'docs(玩法): 修正附魔等级上限说明'
 git push origin docs/fix-enchant-typo
 ```
 
-然后到 GitHub 开 PR。CI 会自动跑检查并部署一个预览站点，你可以直接点进预览链接看渲染效果。
+然后到 GitHub 开 PR。CI 会自动跑类型检查、单元测试、路由审计、安全扫描与构建。
+
+> **PR 不会部署预览站点**（预览只在 push `dev` 时触发）。
+> 想在合并前看渲染效果，把改动推到 `dev` 分支，CI 会部署一个 GH Pages 预览，
+> 链接可在 Actions 运行页的 `deploy-pages` job 里找到。
+>
+> 注意：直接把 feature 分支 push 到远端**不会**触发 CI，只有开 PR 才会。
 
 ### 提交信息格式
 

@@ -62,6 +62,11 @@ jobs:
       - name: 单元测试
         run: pnpm run test
         continue-on-error: false
+      # 文档路由审计：校验侧栏与文档链接一致性，防止死链进线上
+      # 此前只存在于 package.json，CI 从未调用，门禁形同虚设
+      - name: 文档路由审计
+        run: pnpm run audit:routes
+        continue-on-error: false
       # ---------- 安全门禁：密钥泄露扫描 ----------
       - name: 密钥泄露扫描 (gitleaks)
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
@@ -132,36 +137,168 @@ jobs:
             echo "⚠️ 未配置 DEV_HOST_SSH_FINGERPRINT，跳过指纹强校验（建议配置）"
           fi
           # 3) StrictHostKeyChecking=yes：任何密钥变更立即失败（fail-closed）
-          scp -o StrictHostKeyChecking=yes -o ConnectTimeout=60 site.tar.gz root@"$HOST":/tmp/
-          ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=60 root@"$HOST" << 'ENDSSH'
-            set -e
+          #    /tmp 权限为 1777，须先建私有目录再放产物，避免同机其他用户读取或替换 tar.gz
+          REMOTE_TMP="/tmp/miragedge-deploy-${{ github.run_id }}"
+          ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=60 root@"$HOST" "mkdir -p '$REMOTE_TMP' && chmod 700 '$REMOTE_TMP'"
+          scp -o StrictHostKeyChecking=yes -o ConnectTimeout=60 site.tar.gz root@"$HOST":"$REMOTE_TMP"/
+          ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=60 root@"$HOST" \
+            'bash -s --' "$REMOTE_TMP" <<'ENDSSH'
+            # heredoc 必须用 <<'ENDSSH'（带引号）：否则 runner 会先展开 $BACKUP_ROOT/$STAMP
+            # 等未定义变量，SNAPSHOT 变成 "/"，回滚时 find "$DEST" 会删光站点。
+            # REMOTE_TMP 通过位置参数传入，不依赖变量展开。
+            set -euo pipefail
+            : "${1:?missing REMOTE_TMP}"
+            REMOTE_TMP="$1"
             # ════════════════════════════════════════════════════════════
-            # 原子化部署——修复 ESA 边缘缓存 404 问题的关键
+            # 原子化部署 + 可回滚
             #
-            # 旧方案 rm -rf <目标>/* 后 tar 解包，存在"整个目录为空"的窗口期：
-            # 期间 ESA 边缘节点回源任意页面都会得到 404，并可能被 ESA 缓存，
-            # 导致玩家看到没改过的页面也 404，必须手动刷新全站 ESA 缓存才恢复。
+            # 演进：rm -rf 清空 → staging + rsync --delete（目录永不整体清空）
+            #      → 本版再加「硬链接快照 + --delay-updates + 失败自动回滚」
             #
-            # 新方案：先完整解压到 staging，再同步到正式目录（目录永不整体清空），
-            # 每份文件都是"先写新、后删旧"，回源始终能拿到内容。
+            # rsync -a --delete 的窗口期：逐文件"先写新、后删旧"，大站点传输期间
+            # 正式目录是新旧混合态。中途失败会留下半更新目录，且没有任何回滚手段。
+            #
+            # 本版改动：
+            #   1) 部署前用 cp -al 打硬链接快照（瞬时、不占额外空间、不复制数据）
+            #   2) rsync 加 --delay-updates：所有改动先写临时文件，最后统一 rename，
+            #      正式目录在传输期间完全不变，窗口期收敛到 rename 阶段
+            #   3) 失败自动从快照回滚，不再依赖人工介入
+            #
+            # 注意：cp -al 与 rsync 默认行为兼容——rsync 写临时文件再 rename，
+            # 不会就地修改 inode，因此快照的硬链接不会被污染。
             # ════════════════════════════════════════════════════════════
             DEST="/www/MiragEdge/MiragEdge-DocWeb/build/miragedge.top"
             STAGE="/www/MiragEdge/MiragEdge-DocWeb/build/.site-stage"
+            BACKUP_ROOT="/www/MiragEdge/MiragEdge-DocWeb/build/.rollback"
+            STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+            SNAPSHOT="$BACKUP_ROOT/$STAMP"
+            KEEP_SNAPSHOTS=3
+
+            # SNAPSHOT 必须是 $BACKUP_ROOT 的直接子目录，否则拒绝执行任何 rm -rf。
+            # 防御变量展开失败导致 SNAPSHOT 变成 "/" 或空串。
+            assert_snapshot_safe() {
+              case "$SNAPSHOT" in
+                "$BACKUP_ROOT"/*) ;;
+                *) echo "❌ 非法 SNAPSHOT：$SNAPSHOT（必须位于 $BACKUP_ROOT 下），拒绝操作"; return 1 ;;
+              esac
+            }
+
             mkdir -p "$DEST"
             rm -rf "$STAGE"
             mkdir -p "$STAGE"
-            tar -xzf /tmp/site.tar.gz -C "$STAGE"
+
+            # ── 回滚函数：任何步骤失败都调用 ──
+            # 快照是硬链接（cp -al）：与正式目录共享 inode，瞬时且不占额外空间。
+            # 回滚必须先断开硬链接再覆盖，否则「原地覆写」型污染会同时污染快照。
+            rollback() {
+              echo "❌ 部署失败，开始回滚到快照 $STAMP"
+              if [ -z "$SNAPSHOT" ] || [ ! -d "$SNAPSHOT" ]; then
+                echo "⚠️ 无可用快照（部署在打快照前失败或未启用快照），正式目录未被改动"
+              else
+                assert_snapshot_safe || { rm -rf "$STAGE" "$REMOTE_TMP"; return 1; }
+                local failed=0
+                # 1) 恢复被修改/新增的文件（先 rm 断开硬链接，再从快照复制）
+                while IFS= read -r f; do
+                  rel="${f#$SNAPSHOT/}"
+                  target="$DEST/$rel"
+                  rm -f "$target"
+                  mkdir -p "$(dirname "$target")"
+                  if ! cp -p "$f" "$target" 2>/dev/null; then
+                    echo "⚠️ 回滚失败：$rel"
+                    failed=1
+                  fi
+                done < <(find "$SNAPSHOT" -type f)
+                # 2) 删除快照中不存在、但部署期间新增的文件
+                while IFS= read -r f; do
+                  rel="${f#$DEST/}"
+                  [ -e "$SNAPSHOT/$rel" ] || { rm -f "$f" && echo "🗑️ 清理部署新增文件：$rel"; }
+                done < <(find "$DEST" -type f)
+                if [ "$failed" -eq 0 ]; then
+                  echo "✅ 已回滚到部署前状态"
+                else
+                  echo "⚠️ 回滚部分失败，需人工介入：$SNAPSHOT → $DEST"
+                fi
+              fi
+              # 3) 无论成败都清理临时目录，避免残留 tar.gz 占用 /tmp
+              rm -rf "$STAGE" "$REMOTE_TMP"
+            }
+            trap rollback ERR
+
+            # ── 1) 硬链接快照（瞬时，失败不影响正式目录）──
+            # 无 rsync 时 cp -a 是原地覆写，会污染硬链接快照（快照与正式目录共享
+            # inode），此时快照失去意义，必须禁用而非继续使用。
+            if ! command -v rsync >/dev/null 2>&1; then
+              echo "⚠️ 未安装 rsync：cp -a 原地覆写会污染硬链接快照，本次部署禁用回滚快照"
+              SNAPSHOT=""
+            else
+              mkdir -p "$BACKUP_ROOT"
+              assert_snapshot_safe
+              rm -rf "$SNAPSHOT"
+              if cp -al "$DEST" "$SNAPSHOT" 2>/dev/null; then
+                echo "📸 已创建回滚快照：$SNAPSHOT"
+              else
+                echo "⚠️ 硬链接快照失败（跨文件系统或权限问题），本次部署无回滚保障"
+                # cp -al 中途失败会留下半成品目录，必须清掉，否则残留会被当成有效快照
+                assert_snapshot_safe && rm -rf "$SNAPSHOT"
+                SNAPSHOT=""
+              fi
+            fi
+
+            # ── 2) 解压到 staging ──
+            tar -xzf "$REMOTE_TMP/site.tar.gz" -C "$STAGE"
+
+            # ── 3) 同步到正式目录 ──
             if command -v rsync >/dev/null 2>&1; then
-              # rsync --delete：删除已移除的旧文件，同时全程保持目录非空
-              rsync -a --delete "$STAGE/" "$DEST/"
+              # --delay-updates：改动先写临时文件、最后统一 rename，
+              # 正式目录在传输期间保持旧版完整，窗口期收敛到 rename 阶段
+              rsync -a --delete --delay-updates "$STAGE/" "$DEST/"
             else
               # 无 rsync 兜底：cp 覆盖（旧文件残留无害，安全优先）
+              echo "⚠️ 未安装 rsync，降级为 cp -a（无 --delay-updates 保护，无回滚快照）"
               cp -a "$STAGE"/. "$DEST"/
             fi
+
+            trap - ERR
             rm -rf "$STAGE"
-            rm -f /tmp/site.tar.gz
-            echo "✅ 部署成功（原子化，无空目录窗口期）"
+            rm -rf "$REMOTE_TMP"
+
+            # ── 4) 清理旧快照，只保留最近 N 个 ──
+            if [ -n "$SNAPSHOT" ]; then
+              # || true：无快照可清理时 ls 返回非零，set -e 下会误触发失败
+              ls -1dt "$BACKUP_ROOT"/*/ 2>/dev/null | tail -n +$((KEEP_SNAPSHOTS + 1)) | xargs -r rm -rf || true
+              echo "🧹 快照保留最近 $KEEP_SNAPSHOTS 个"
+            fi
+
+            echo "✅ 部署成功（--delay-updates + 回滚快照 $STAMP）"
           ENDSSH
+      - name: 部署后验证（线上已生效）
+        run: |
+          set -e
+          # ════════════════════════════════════════════════════════════
+          # 把"CI 绿了"变成"线上已生效"。
+          # /version.json 是 no-store，ESA 直接 BYPASS，部署后立即可查，不受
+          # HTML s-maxage=60 收敛窗口影响，因此可以立刻断言 buildId。
+          #
+          # buildId 由 scripts/generate-version.mjs 取 GITHUB_RUN_NUMBER 注入，
+          # 与每页 <meta name="x-build-id"> 同源——这里校验通过即代表线上产物已是本次构建。
+          # ════════════════════════════════════════════════════════════
+          EXPECTED="${{ github.run_number }}"
+          echo ">>> 期望 buildId: $EXPECTED"
+          # 重试 5 次、间隔 6s，覆盖 ESA 节点传播抖动
+          for i in 1 2 3 4 5; do
+            ACTUAL=$(curl -sS --max-time 20 https://miragedge.top/version.json \
+              | grep -o '"buildId":"[^"]*"' | head -1 | cut -d'"' -f4)
+            echo ">>> 第 $i 次尝试，实际 buildId: ${ACTUAL:-<空>}"
+            if [ "$ACTUAL" = "$EXPECTED" ]; then
+              echo "✅ 线上已生效：buildId=$ACTUAL"
+              exit 0
+            fi
+            [ "$i" -lt 5 ] && sleep 6
+          done
+          echo "❌ 线上 buildId 与本次构建不符（期望 $EXPECTED，实际 ${ACTUAL:-<空>}）"
+          echo "排查：curl -sI https://miragedge.top/version.json 确认是否 no-store；"
+          echo "      docker logs --tail 50 nginx；必要时从 .rollback 快照手工回滚。"
+          exit 1
 
   # ============================================================
   # 构建预览
