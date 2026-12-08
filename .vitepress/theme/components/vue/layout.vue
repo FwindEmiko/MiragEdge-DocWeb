@@ -15,6 +15,7 @@ import ImageLightbox from './ImageLightbox.vue';
 import { effectsEnabled, initEffectsToggleState } from '../../composables/useEffectsToggle';
 import { initAdaptiveEffects } from '../../composables/useAdaptiveEffects';
 import { useTocAutoScroll } from '../../composables/useTocAutoScroll';
+import { init3DTiltEffect } from '../js/feature.js';
 
 // 右侧「本页目录」长目录自动滚动跟随 active 项
 useTocAutoScroll();
@@ -37,12 +38,18 @@ const isHome = computed(() => route.path === '/' || route.path === '/index.html'
 // 覆盖所有公开文档区，排除首页与 404
 const showFloatButtons = computed(() => {
   if (is404.value || isHome.value) return false
-  return /^\/(start|play|plugins|developer|archive|legal)\//.test(route.path)
+  return /^\/(start|play|features|plugin-guides|developer|community|archive|legal)\//.test(route.path)
 });
 
 const prefersReducedMotion = ref(false)
 const effectsActive = computed(() => effectsEnabled.value && !prefersReducedMotion.value)
 const contributorsReady = ref(false)
+
+// effects-disabled 期间 init3DTiltEffect 会直接 return 且不写 tiltProcessed，
+// 手动重新开启特效后需主动重跑一次，否则首页卡片要等下一次路由切换才恢复倾斜。
+watch(effectsEnabled, (enabled) => {
+  if (enabled) init3DTiltEffect()
+})
 
 // 搜索弹窗动画的 MutationObserver 引用（onUnmounted 时断开）
 let searchAnimObserver = null
@@ -66,6 +73,9 @@ function initSearchAnimations() {
     for (const [box, cleanup] of searchBoxCleanups) {
       if (!box.isConnected) {
         cleanup()
+        // 元素已离树才清除标记：清理过程中若清除，关闭动画期间的任何 DOM
+        // 变更都会让 scan() 重新 hookup 同一个元素并重新触发开启动画。
+        delete box.__searchAnimInit
       }
     }
 
@@ -110,7 +120,12 @@ function initSearchAnimations() {
       backdrop?.classList.remove('search-open')
       const closeMs = prefersReducedMotion.value ? 0 : 240
       closeTimer = window.setTimeout(() => {
+        const active = document.querySelector('.VPLocalSearchBox')
         cleanup()
+        // 这 240ms 内若弹窗已被卸载或被重新打开（Ctrl+K），
+        // 合成的 Escape / click 会命中新弹窗的拦截器并把它立刻关掉。
+        // 只有当前 DOM 里的弹窗仍是本实例时才放行。
+        if (active !== box) return
         retrigger()
       }, closeMs)
     }
@@ -364,7 +379,15 @@ provide('toggle-appearance', async ({ clientX: x, clientY: y }) => {
     await nextTick()
   })
 
-  await transition.finished
+  // ready / updateCallbackDone / finished 在过渡被跳过时都会 reject。
+  // 若只 await finished 且不捕获，快速连点（第二次 startViewTransition 会 skip
+  // 第一次）会让 finished reject，.theme-transitioning 永久残留 ——
+  // 全站 transition 全部失效、导航栏永久失去玻璃。
+  transition.ready.catch(() => {})
+  transition.updateCallbackDone.catch(() => {})
+  try {
+    await transition.finished
+  } catch {}
   document.documentElement.classList.remove('theme-transitioning')
 })
 </script>

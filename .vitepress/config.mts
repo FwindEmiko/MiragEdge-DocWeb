@@ -106,23 +106,30 @@ export default defineConfig({
     // 的动态掉帧检测由 useAdaptiveEffects 在挂载后完成。
     ['script', {}, `(
       function() {
+        // 每一项读取都单独兜底：任何一项抛异常都按「未命中低配信号」继续计算。
+        // 必须与 useEffectsToggle.initEffectsToggleState() 的失败语义一致 ——
+        // 若整段包在同一个 try 里，存储抛异常（无痕模式 / ITP / 禁用存储）时
+        // 会直接跳过、不加 class，而水合后 composable 会按默认值补上 class，
+        // 首帧脚本与开关状态就会不一致。
+        var stored = null;
+        try { stored = localStorage.getItem('miragedge-effects-enabled'); } catch (e) {}
+        var isMobile = false;
+        try { isMobile = window.innerWidth <= 767; } catch (e) {}
+        var lowEnd = false;
         try {
-          var stored = localStorage.getItem('miragedge-effects-enabled');
-          var isMobile = window.innerWidth <= 767;
-          var lowEnd = false;
           var nav = navigator;
           if (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 2) lowEnd = true;
           if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 2) lowEnd = true;
           if (nav.connection && nav.connection.saveData === true) lowEnd = true;
-          // 横屏触摸平板（如华为 MatePad 等弱 GPU 平板）：默认关闭特效，
-          // 与 useEffectsToggle.isSuspectTablet 保持一致
-          var coarseTablet = false;
-          try {
-            coarseTablet = window.matchMedia('(hover: none) and (pointer: coarse)').matches && window.innerWidth > 767;
-          } catch (e2) {}
-          var enabled = stored === null ? (!isMobile && !lowEnd && !coarseTablet) : stored === 'true';
-          if (!enabled) document.documentElement.classList.add('effects-disabled');
-        } catch(e) {}
+        } catch (e) {}
+        // 横屏触摸平板（如华为 MatePad 等弱 GPU 平板）：默认关闭特效，
+        // 与 useEffectsToggle.isSuspectTablet 保持一致
+        var coarseTablet = false;
+        try {
+          coarseTablet = window.matchMedia('(hover: none) and (pointer: coarse)').matches && window.innerWidth > 767;
+        } catch (e) {}
+        var enabled = stored === null ? (!isMobile && !lowEnd && !coarseTablet) : stored === 'true';
+        if (!enabled) document.documentElement.classList.add('effects-disabled');
       }
     )()`],
     // 百度站点验证（如果需要）
