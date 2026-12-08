@@ -7,6 +7,10 @@ RUN apk add --no-cache wget
 # 将自定义nginx配置替换容器默认的配置
 COPY default.conf /etc/nginx/conf.d/default.conf
 
+# 安全响应头片段：default.conf 的每个 location 都 include 它。
+# 镜像内自带一份，保证即使 compose 未挂载 snippets 目录，include 也不会因文件缺失而启动失败。
+COPY snippets/security-headers.conf /etc/nginx/snippets/security-headers.conf
+
 # 创建健康检查文件
 RUN echo "OK" > /usr/share/nginx/html/health
 
