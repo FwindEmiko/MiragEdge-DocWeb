@@ -226,7 +226,7 @@ const contributorList = computed<Contributor[]>(() => {
   background: var(--vp-c-brand-soft);
   border-color: var(--vp-c-brand-1);
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(224, 82, 82, 0.18);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--vp-c-brand-1) 18%, transparent);
 }
 
 /* ===== 头像 ===== */

@@ -179,7 +179,7 @@ const normalizedGrid = computed<ItemData[][]>(() => {
   position: absolute;
   top: -8px;
   right: -8px;
-  background: var(--vp-c-brand, #E05252);
+  background: var(--vp-c-brand-1);
   color: #fff;
   font-size: 10px;
   font-weight: 700;

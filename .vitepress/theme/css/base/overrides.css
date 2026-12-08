@@ -7,16 +7,11 @@
  */
 
 :root {
-  /* --- 1. 核心品牌色定义 (Coral Red) --- */
-  --vp-c-brand-1: #E05252;
-  --vp-c-brand-2: #C94242; /* Hover 稍深 */
-  --vp-c-brand-3: #B03030; /* Active 更深 */
-  --vp-c-brand-soft: rgba(224, 82, 82, 0.12); /* 浅色背景 */
-  
-  /* 兼容旧变量名 (防止部分组件失效) */
-  --vp-c-brand: var(--vp-c-brand-1);
-  --vp-c-brand-light: #FCA5A5;
-  --vp-c-brand-dark: var(--vp-c-brand-2);
+  /* --- 1. 核心品牌色：VitePress 标准映射 ---
+     色值只在 colors.css 定义，这里只做映射，不再写品牌 hex。 */
+  --vp-c-brand-1: var(--vp-c-brand);          /* 正常状态 (Button, Link) */
+  --vp-c-brand-2: var(--vp-c-brand-dark);     /* 悬停状态 (Hover) */
+  --vp-c-brand-3: var(--vp-c-brand-darker);   /* 激活/点击状态 (Active) */
 
   /* --- 2. 语义色 (Apple Human Interface Colors) --- */
   /* Tip 使用蓝色，避免满屏红色导致视觉疲劳或误报 */
@@ -56,11 +51,11 @@
 
 /* --- 深色模式适配 --- */
 .dark {
-  --vp-c-brand-1: #E56464; /* 深色模式下稍微提亮品牌色 */
-  --vp-c-brand-2: #ED7D7D;
-  --vp-c-brand-3: #B03030;
-  --vp-c-brand-soft: rgba(229, 100, 100, 0.16);
-  
+  /* 品牌色映射（色值见 colors.css 的 .dark） */
+  --vp-c-brand-1: var(--vp-c-brand);
+  --vp-c-brand-2: var(--vp-c-brand-dark);
+  --vp-c-brand-3: var(--vp-c-brand-darker);
+
   --vp-c-tip-1: #3B82F6; /* 亮蓝 */
   --vp-c-tip-soft: rgba(59, 130, 246, 0.16);
 
@@ -441,7 +436,7 @@
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(224, 82, 82, 0.55);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 55%, transparent);
   background-clip: padding-box;
   border: 2px solid transparent;
 }
@@ -484,7 +479,7 @@
 }
 
 .dark *::-webkit-scrollbar-thumb:hover {
-  background: rgba(229, 100, 100, 0.6);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 60%, transparent);
   background-clip: padding-box;
 }
 
@@ -563,15 +558,15 @@
 /* hover 效果：上浮 + 品牌色光晕 */
 .VPTeamMembersItem:hover {
   transform: translateY(-6px);
-  box-shadow: 0 12px 32px rgba(224, 82, 82, 0.12),
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--vp-c-brand-1) 12%, transparent),
     0 4px 12px rgba(0, 0, 0, 0.06);
-  border-color: rgba(224, 82, 82, 0.2);
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 20%, transparent);
 }
 
 .dark .VPTeamMembersItem:hover {
-  box-shadow: 0 12px 32px rgba(224, 82, 82, 0.15),
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--vp-c-brand-1) 15%, transparent),
     0 4px 12px rgba(0, 0, 0, 0.3);
-  border-color: rgba(224, 82, 82, 0.25);
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 25%, transparent);
 }
 
 /* 头像：圆角方形（与方形图片匹配）+ 品牌色光环 */
@@ -590,8 +585,8 @@
 /* 头像 hover 时：上浮 + 光环增强，同步移动不分离 */
 .VPTeamMembersItem .avatar:hover {
   transform: translateY(-4px);
-  box-shadow: 0 0 0 4px rgba(224, 82, 82, 0.25),
-    0 8px 20px rgba(224, 82, 82, 0.15) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--vp-c-brand-1) 25%, transparent),
+    0 8px 20px color-mix(in srgb, var(--vp-c-brand-1) 15%, transparent) !important;
 }
 
 /* 名字 */

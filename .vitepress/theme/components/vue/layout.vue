@@ -753,7 +753,7 @@ html:not(.effects-disabled) .doc-footer::after {
 /* 悬浮/点按微交互：光晕扩散 + 箭头上移 */
 .back-to-top:hover {
   transform: translateY(-3px) scale(1.06);
-  box-shadow: 0 8px 24px rgba(224, 82, 82, 0.35);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--vp-c-brand-1) 35%, transparent);
 }
 
 .back-to-top:hover .btt-arrow {

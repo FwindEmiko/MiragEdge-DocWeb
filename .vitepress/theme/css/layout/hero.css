@@ -111,11 +111,11 @@ html:not(.dark) .VPHomeHero::after {
 .VPButton.brand {
   background-color: var(--vp-c-brand-1) !important;
   color: #fff !important;
-  box-shadow: 0 4px 14px rgba(224, 82, 82, 0.4);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--vp-c-brand-1) 40%, transparent);
 }
 .VPButton.brand:hover {
   background-color: var(--vp-c-brand-2) !important;
-  box-shadow: 0 6px 20px rgba(224, 82, 82, 0.5);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--vp-c-brand-1) 50%, transparent);
 }
 .VPButton.alt {
   background-color: rgba(0, 0, 0, 0.05) !important;
