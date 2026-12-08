@@ -141,9 +141,13 @@ jobs:
           REMOTE_TMP="/tmp/miragedge-deploy-${{ github.run_id }}"
           ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=60 root@"$HOST" "mkdir -p '$REMOTE_TMP' && chmod 700 '$REMOTE_TMP'"
           scp -o StrictHostKeyChecking=yes -o ConnectTimeout=60 site.tar.gz root@"$HOST":"$REMOTE_TMP"/
-          ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=60 root@"$HOST" 'bash -s' << ENDSSH
-            set -e
-            REMOTE_TMP="$REMOTE_TMP"
+          ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=60 root@"$HOST" \
+            'bash -s --' "$REMOTE_TMP" <<'ENDSSH'
+            # heredoc 必须用 <<'ENDSSH'（带引号）：否则 runner 会先展开 $BACKUP_ROOT/$STAMP
+            # 等未定义变量，SNAPSHOT 变成 "/"，回滚时 find "$DEST" 会删光站点。
+            # REMOTE_TMP 通过位置参数传入，不依赖变量展开。
+            set -euo pipefail
+            REMOTE_TMP="$1"
             # ════════════════════════════════════════════════════════════
             # 原子化部署 + 可回滚
             #
@@ -169,6 +173,15 @@ jobs:
             SNAPSHOT="$BACKUP_ROOT/$STAMP"
             KEEP_SNAPSHOTS=3
 
+            # SNAPSHOT 必须是 $BACKUP_ROOT 的直接子目录，否则拒绝执行任何 rm -rf。
+            # 防御变量展开失败导致 SNAPSHOT 变成 "/" 或空串。
+            assert_snapshot_safe() {
+              case "$SNAPSHOT" in
+                "$BACKUP_ROOT"/*) ;;
+                *) echo "❌ 非法 SNAPSHOT：$SNAPSHOT（必须位于 $BACKUP_ROOT 下），拒绝操作"; return 1 ;;
+              esac
+            }
+
             mkdir -p "$DEST"
             rm -rf "$STAGE"
             mkdir -p "$STAGE"
@@ -179,15 +192,17 @@ jobs:
             rollback() {
               echo "❌ 部署失败，开始回滚到快照 $STAMP"
               if [ -z "$SNAPSHOT" ] || [ ! -d "$SNAPSHOT" ]; then
-                echo "⚠️ 无可用快照（部署在打快照前失败），正式目录未被改动"
+                echo "⚠️ 无可用快照（部署在打快照前失败或未启用快照），正式目录未被改动"
               else
+                assert_snapshot_safe || { rm -rf "$STAGE" "$REMOTE_TMP"; return 1; }
                 local failed=0
                 # 1) 恢复被修改/新增的文件（先 rm 断开硬链接，再从快照复制）
                 while IFS= read -r f; do
                   rel="${f#$SNAPSHOT/}"
                   target="$DEST/$rel"
                   rm -f "$target"
-                  if ! cp "$f" "$target" 2>/dev/null; then
+                  mkdir -p "$(dirname "$target")"
+                  if ! cp -p "$f" "$target" 2>/dev/null; then
                     echo "⚠️ 回滚失败：$rel"
                     failed=1
                   fi
@@ -209,13 +224,21 @@ jobs:
             trap rollback ERR
 
             # ── 1) 硬链接快照（瞬时，失败不影响正式目录）──
-            mkdir -p "$BACKUP_ROOT"
-            rm -rf "$SNAPSHOT"
-            if cp -al "$DEST" "$SNAPSHOT" 2>/dev/null; then
-              echo "📸 已创建回滚快照：$SNAPSHOT"
-            else
-              echo "⚠️ 硬链接快照失败（跨文件系统或权限问题），本次部署无回滚保障"
+            # 无 rsync 时 cp -a 是原地覆写，会污染硬链接快照（快照与正式目录共享
+            # inode），此时快照失去意义，必须禁用而非继续使用。
+            if ! command -v rsync >/dev/null 2>&1; then
+              echo "⚠️ 未安装 rsync：cp -a 原地覆写会污染硬链接快照，本次部署禁用回滚快照"
               SNAPSHOT=""
+            else
+              mkdir -p "$BACKUP_ROOT"
+              assert_snapshot_safe
+              rm -rf "$SNAPSHOT"
+              if cp -al "$DEST" "$SNAPSHOT" 2>/dev/null; then
+                echo "📸 已创建回滚快照：$SNAPSHOT"
+              else
+                echo "⚠️ 硬链接快照失败（跨文件系统或权限问题），本次部署无回滚保障"
+                SNAPSHOT=""
+              fi
             fi
 
             # ── 2) 解压到 staging ──
@@ -228,7 +251,7 @@ jobs:
               rsync -a --delete --delay-updates "$STAGE/" "$DEST/"
             else
               # 无 rsync 兜底：cp 覆盖（旧文件残留无害，安全优先）
-              echo "⚠️ 未安装 rsync，降级为 cp -a（无 --delay-updates 保护）"
+              echo "⚠️ 未安装 rsync，降级为 cp -a（无 --delay-updates 保护，无回滚快照）"
               cp -a "$STAGE"/. "$DEST"/
             fi
 
@@ -238,7 +261,8 @@ jobs:
 
             # ── 4) 清理旧快照，只保留最近 N 个 ──
             if [ -n "$SNAPSHOT" ]; then
-              ls -1dt "$BACKUP_ROOT"/*/ 2>/dev/null | tail -n +$((KEEP_SNAPSHOTS + 1)) | xargs -r rm -rf
+              # || true：无快照可清理时 ls 返回非零，set -e 下会误触发失败
+              ls -1dt "$BACKUP_ROOT"/*/ 2>/dev/null | tail -n +$((KEEP_SNAPSHOTS + 1)) | xargs -r rm -rf || true
               echo "🧹 快照保留最近 $KEEP_SNAPSHOTS 个"
             fi
 
