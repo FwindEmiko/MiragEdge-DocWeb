@@ -503,7 +503,7 @@
 
 /* ==============================================
    团队页面 (VPTeamPage) 完全重构
-   玻璃磨砂卡片 + 品牌色光环头像 + 胶囊徽章
+   玻璃磨砂卡片 + 中性光环头像 + 品牌色胶囊徽章
    ============================================== */
 
 /* 页面主标题：品牌色渐变文字 */
@@ -517,7 +517,7 @@
 
 /* 区块标题：渐变分割线 + 玻璃文字背景 */
 .VPTeamPageSection .title-line {
-  background: linear-gradient(90deg, transparent, var(--vp-c-brand-1), transparent) !important;
+  background: linear-gradient(90deg, transparent, var(--vp-c-divider), transparent) !important;
 }
 .VPTeamPageSection .title-text {
   background-color: var(--vp-c-bg) !important;
@@ -557,25 +557,25 @@
   background-color: transparent !important;
 }
 
-/* hover 效果：上浮 + 品牌色光晕 */
+/* hover 效果：上浮 + 中性投影 */
 .VPTeamMembersItem:hover {
   transform: translateY(-6px);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--vp-c-brand-1) 12%, transparent),
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1),
     0 4px 12px rgba(0, 0, 0, 0.06);
-  border-color: color-mix(in srgb, var(--vp-c-brand-1) 20%, transparent);
+  border-color: var(--vp-c-divider);
 }
 
 .dark .VPTeamMembersItem:hover {
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--vp-c-brand-1) 15%, transparent),
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4),
     0 4px 12px rgba(0, 0, 0, 0.3);
-  border-color: color-mix(in srgb, var(--vp-c-brand-1) 25%, transparent);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
-/* 头像：圆角方形（与方形图片匹配）+ 品牌色光环 */
+/* 头像：圆角方形（与方形图片匹配）+ 中性光环 */
 /* 光环和上浮只在鼠标直接 hover 头像时触发，与卡片 hover 解耦 */
 .VPTeamMembersItem .avatar {
   border-radius: 16px !important;
-  box-shadow: 0 0 0 3px var(--vp-c-brand-soft),
+  box-shadow: 0 0 0 3px var(--vp-c-divider),
     0 4px 12px rgba(0, 0, 0, 0.08) !important;
   transition: box-shadow 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -587,8 +587,8 @@
 /* 头像 hover 时：上浮 + 光环增强，同步移动不分离 */
 .VPTeamMembersItem .avatar:hover {
   transform: translateY(-4px);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--vp-c-brand-1) 25%, transparent),
-    0 8px 20px color-mix(in srgb, var(--vp-c-brand-1) 15%, transparent) !important;
+  box-shadow: 0 0 0 4px var(--vp-c-divider),
+    0 8px 20px rgba(0, 0, 0, 0.14) !important;
 }
 
 /* 名字 */
