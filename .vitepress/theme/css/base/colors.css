@@ -32,7 +32,9 @@
   --vp-c-brand: #E56464;
   --vp-c-brand-light: #FCA5A5;
   --vp-c-brand-dark: #ED7D7D;
-  --vp-c-brand-darker: #B03030;
+  /* 暗色逐级提亮：1 #E56464 → 2 #ED7D7D → 3 #F5A3A3。
+     原值 #B03030 比 brand-1 更暗，在暗底上仅 2.71:1，active 态反而更难辨认。 */
+  --vp-c-brand-darker: #F5A3A3;
 
   /* --- 暗色模式下的柔和背景 --- */
   /* 稍微增加透明度，让它在深色背景上能显现出来 */
