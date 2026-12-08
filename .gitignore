@@ -87,3 +87,6 @@ COMMIT_MSG_TMP.txt
 *.tmp
 *tmp-commit-msg*.txt
 *COMMIT_MSG*.txt
+
+# 服务器本地的配置备份文件（default.conf.bak 等），不入库
+.DockerCompose/*.bak
