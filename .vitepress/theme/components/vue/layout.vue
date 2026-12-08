@@ -608,12 +608,12 @@ html:not(.effects-disabled) .sidebar-fade-enter {
   background: transparent;
   /* 星点相对于页脚中心左右散布，避免遮挡居中文字 */
   box-shadow:
-    -190px -10px 0 0 var(--vp-c-brand-1),
-    -135px   8px 0 0 var(--vp-c-brand-soft),
-    -75px   -6px 0 0 var(--vp-c-brand-1),
-     85px    9px 0 0 var(--vp-c-brand-soft),
-    145px   -7px 0 0 var(--vp-c-brand-1),
-    205px    5px 0 0 var(--vp-c-brand-soft);
+    -190px -10px 0 0 var(--vp-c-text-3),
+    -135px   8px 0 0 var(--vp-c-divider),
+    -75px   -6px 0 0 var(--vp-c-text-3),
+     85px    9px 0 0 var(--vp-c-divider),
+    145px   -7px 0 0 var(--vp-c-text-3),
+    205px    5px 0 0 var(--vp-c-divider);
   animation: none;
   pointer-events: none;
   /* 让星点中心跟随侧边栏偏移顺滑滑动（与 .doc-footer 的 padding 过渡同步） */

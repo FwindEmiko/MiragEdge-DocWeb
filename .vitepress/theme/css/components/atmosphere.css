@@ -43,8 +43,8 @@ html:not(.effects-disabled) .VPHome .VPFeature.atmosphere-target::before {
   width: 16px;
   height: 16px;
   content: '';
-  border-top: 1px solid var(--vp-c-brand-1);
-  border-left: 1px solid var(--vp-c-brand-1);
+  border-top: 1px solid var(--vp-c-divider);
+  border-left: 1px solid var(--vp-c-divider);
   opacity: 0;
   pointer-events: none;
 }
@@ -52,7 +52,7 @@ html:not(.effects-disabled) .VPHome .VPFeature.atmosphere-target::before {
 html:not(.effects-disabled) .VPHome .VPFeature:nth-child(3n + 2).atmosphere-target::before {
   right: 14px;
   left: auto;
-  border-right: 1px solid var(--vp-c-brand-1);
+  border-right: 1px solid var(--vp-c-divider);
   border-left: 0;
 }
 
@@ -60,7 +60,7 @@ html:not(.effects-disabled) .VPHome .VPFeature:nth-child(3n).atmosphere-target::
   top: auto;
   bottom: 14px;
   border-top: 0;
-  border-bottom: 1px solid var(--vp-c-brand-1);
+  border-bottom: 1px solid var(--vp-c-divider);
 }
 
 html:not(.effects-disabled) .VPHome .VPFeature.atmosphere-revealed::before {
