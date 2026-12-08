@@ -116,7 +116,12 @@ export function evaluatePerformanceSignals(s: ProbeSignals): ProbeVerdict {
     slow = true
   } else if (longTaskExtreme || interactionExtreme) {
     slow = true
-  } else if (frameSlow && longTaskTotalMsCapped(s.longTaskTotalMs) >= 120 && s.longTasks >= 2) {
+  } else if (
+    frameSlow &&
+    Number.isFinite(s.longTaskTotalMs) &&
+    s.longTaskTotalMs >= 120 &&
+    s.longTasks >= 2
+  ) {
     // 掉帧 + 少量长任务的次强组合
     slow = true
   }
@@ -126,11 +131,6 @@ export function evaluatePerformanceSignals(s: ProbeSignals): ProbeVerdict {
   }
 
   return { slow, reasons }
-}
-
-// 仅用于组合判定，避免误用极端阈值
-function longTaskTotalMsCapped(total: number): number {
-  return Number.isFinite(total) ? total : 0
 }
 
 function median(values: number[]): number {

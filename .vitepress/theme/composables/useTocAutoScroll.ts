@@ -41,6 +41,11 @@ export function useTocAutoScroll() {
       aside.scrollTop = target
       return
     }
+    // reduced-motion 下不做 320ms 缓动，直接定位（与 layout.vue 的侧边栏追踪口径一致）
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      aside.scrollTop = target
+      return
+    }
     const duration = 320
     const startTime = performance.now()
     // easeOutCubic：先快后慢，自然减速
@@ -119,9 +124,9 @@ export function useTocAutoScroll() {
       cancelAnimationFrame(animFrame)
       animFrame = null
     }
-    // 路由切换后 aside DOM 重建，复位滚动位置并延迟重新定位当前 active
-    const aside = document.querySelector('.aside-container') as HTMLElement | null
-    if (aside) aside.scrollTop = 0
+    // 路由切换后 aside DOM 重建：不再先把 scrollTop 归零，
+    // 否则长目录页面会看到「先跳到顶部、再滑到当前项」的抖动。
+    // 改为延迟后直接定位到当前 active（scrollActiveIntoView 内含边界与夹紧处理）。
     if (initTimer) clearTimeout(initTimer)
     initTimer = setTimeout(scrollActiveIntoView, 300)
   }
