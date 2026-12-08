@@ -105,7 +105,8 @@
 /* 将原来单纯的文字变色，改为“背景胶囊”样式 */
 .VPSidebarItem.is-active > .item > .link,
 .VPSidebarItem.is-active > .item > .text {
-  color: var(--vp-c-brand-1) !important;
+  /* brand-1 在 brand-soft 底上仅 3.28:1（暗色 4.20:1），不达 AA */
+  color: var(--vp-c-brand-text) !important;
   background-color: var(--vp-c-brand-soft);
   border-radius: 8px; /* 圆角矩形 */
   padding-left: 12px; /* 补偿视觉 */
@@ -209,7 +210,8 @@
 }
 
 .VPDocAsideOutline .outline-link.active {
-  color: var(--vp-c-brand-1) !important;
+  /* 与侧边栏选中项同构：brand-1 在 brand-soft 底上不达 AA */
+  color: var(--vp-c-brand-text) !important;
   font-weight: 600;
   background-color: var(--vp-c-brand-soft);
 }

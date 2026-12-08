@@ -661,12 +661,14 @@ html:not(.effects-disabled) .doc-footer::after {
 
 .doc-footer-link {
   margin: 0 8px;
-  color: var(--vp-c-brand);
+  /* 常态中性、hover 才提亮为品牌色，与正文链接策略（custom.css）一致；
+     原先常驻 brand-1 在白底上仅 3.82:1，不达 AA */
+  color: var(--vp-c-text-2);
   transition: color 0.25s;
 }
 
 .doc-footer-link:hover {
-  color: var(--vp-c-brand-dark);
+  color: var(--vp-c-brand-text);
 }
 
 .doc-footer-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; }
