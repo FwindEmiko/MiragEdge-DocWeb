@@ -9,7 +9,9 @@
 // 5. 任何 fetch 失败静默忽略，绝不影响正常浏览
 import { inBrowser, withBase } from 'vitepress'
 
-const VERSION_URL = withBase('/version.json')
+// withBase 在 Node 测试环境下不可用，且它只影响 URL 拼接，
+// 故延迟到真正发起请求时再计算，保证模块可被单测直接 import。
+const versionUrl = () => withBase('/version.json')
 const VERSION_RELOAD_KEY = 'miragedge-version-reloaded'
 const CHUNK_RELOAD_KEY = 'miragedge-chunk-reloaded'
 const CHECK_INTERVAL = 10 * 60 * 1000  // 定时检测间隔：10 分钟
@@ -34,7 +36,9 @@ function currentBuildId(): string | null {
 }
 
 function readReloadMark(): ReloadMark | null {
-  if (!inBrowser) return null
+  // 与 useEffectsToggle.isStaticLowEndDevice 同款守卫：单测环境下 vitepress 的
+  // inBrowser 为 undefined，故按运行时能力判断而非依赖该常量。
+  if (typeof sessionStorage === 'undefined') return null
   try {
     const raw = sessionStorage.getItem(VERSION_RELOAD_KEY)
     if (!raw) return null
@@ -56,7 +60,7 @@ function readReloadMark(): ReloadMark | null {
  * 这里按 (from → to) 组合记录，并允许冷却后有限次重试，
  * 缓存刷新后即可自愈，同时仍有上限防止死循环。
  */
-function shouldReload(current: string, latest: string): boolean {
+export function shouldReload(current: string, latest: string): boolean {
   const mark = readReloadMark()
   if (!mark || mark.from !== current || mark.to !== latest) return true
   if (mark.attempts >= RELOAD_MAX_ATTEMPTS) return false
@@ -78,7 +82,7 @@ function markReloaded(current: string, latest: string) {
 /** 以 no-store 拉取最新构建版本号；失败返回 null（静默） */
 async function fetchLatestBuildId(): Promise<string | null> {
   try {
-    const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, { cache: 'no-store' })
+    const res = await fetch(`${versionUrl()}?t=${Date.now()}`, { cache: 'no-store' })
     if (!res.ok) return null
     const data = await res.json()
     return typeof data?.buildId === 'string' ? data.buildId : null

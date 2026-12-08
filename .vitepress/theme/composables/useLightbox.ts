@@ -143,8 +143,9 @@ function open(item: LightboxItem, group?: string): void {
   state.items = items
   state.index = index
   state.group = group || null
-  // markRaw 避免 Vue 把 DOM 节点变成响应式代理（会导致性能问题）
-  state.originEl = markRaw(item.originEl || null) as HTMLElement | null
+  // markRaw 避免 Vue 把 DOM 节点变成响应式代理（会导致性能问题）；
+  // markRaw(null) 会抛 TypeError（Object.hasOwn(null)），故必须先判空
+  state.originEl = item.originEl ? (markRaw(item.originEl) as HTMLElement) : null
   state.open = true
   state.openId++ // 递增打开信号，触发 ImageLightbox 的 watch
 }
@@ -186,7 +187,7 @@ function syncOriginEl(): void {
     const fresh = groupRegistry.get(state.group)?.find((it) => itemKey(it) === itemKey(item))
     if (fresh?.originEl) originEl = fresh.originEl
   }
-  state.originEl = markRaw(originEl) as HTMLElement | null
+  state.originEl = originEl ? (markRaw(originEl) as HTMLElement) : null
 }
 
 /** 下一张 */
