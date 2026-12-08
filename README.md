@@ -93,7 +93,7 @@ QQGroupCard            玩家群组卡片
 
 ```text
 PR         → 类型检查 + 单元测试 + 安全扫描 + 构建 + 产物体积检查（不部署预览）
-push 非 main → 同样的检查 → 部署 GH Pages 预览（base=/MiragEdge-DocWeb/）
+push 非 main → 类型检查 + 构建 → 部署 GH Pages 预览（base=/MiragEdge-DocWeb/）
 push main  → 同样的检查 → 打包 site.tar.gz → scp 到线上服务器解包 → 校验线上 buildId
 ```
 

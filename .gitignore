@@ -12,6 +12,9 @@ fwindemiko
 .vitepress/mark.js/dist/
 build
 
+# 源站 nginx 访问/错误日志（docker-compose bind mount 到宿主机，运行时产物，不入库）
+logs/
+
 # Test output
 coverage/
 # test_tool
