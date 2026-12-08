@@ -42,8 +42,8 @@ cd .DockerCompose && docker compose up -d --build nginx
 ## 验收
 
 ```bash
-# 容器健康
-docker compose ps
+# 容器健康（compose 文件在 .DockerCompose/ 下，仓库根目录需用 -f 指定）
+docker compose -f .DockerCompose/docker-compose.yml ps
 docker exec nginx wget -qO- http://localhost/health
 
 # 安全头与缓存语义（逐路径核对，404 也要有头）
@@ -59,7 +59,7 @@ ls -la logs/nginx/ && tail -3 logs/nginx/access.log
 ## 日志轮转
 
 访问日志落盘在 `logs/nginx/`（容器内 `/var/log/nginx`）。宿主机需配置 logrotate，
-使用 `copytruncate`（nginx 不支持 reopen 信号重开文件句柄）：
+轮转后用 `nginx -s reopen`（SIGUSR1）让 nginx 重开日志文件句柄：
 
 ```text
 # /etc/logrotate.d/miragedge-nginx
@@ -70,9 +70,14 @@ ls -la logs/nginx/ && tail -3 logs/nginx/access.log
     delaycompress
     missingok
     notifempty
-    copytruncate
+    postrotate
+        docker exec nginx nginx -s reopen >/dev/null 2>&1 || true
+    endscript
 }
 ```
+
+> 不要用 `copytruncate`：nginx 不会主动重建文件句柄，truncate 后它仍按旧 fd offset
+> 继续写入，会在日志文件前部留下稀疏空洞。必须走 reopen 让 nginx 换新 fd。
 
 ## 不要做
 
@@ -90,4 +95,24 @@ git checkout <sha> -- .DockerCompose      # 恢复配置
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
 ```
 
-站点内容回滚见仓库 `docs/后端技术栈与架构说明.md` §5.3。
+站点内容回滚（配置回滚不覆盖这一层）：
+
+```bash
+# 方式一：git revert 后重新走 CI 发布（推荐，走完整门禁）
+git revert <sha> && git push origin main
+
+# 方式二：3 天内从 Actions artifact 取上一版 site.tar.gz 手工替换（绕过 CI 门禁，仅紧急时用）
+scp site.tar.gz root@dev.miragedge.top:/tmp/
+ssh root@dev.miragedge.top 'bash -s' <<'EOF'
+set -euo pipefail
+DEST="/www/MiragEdge/MiragEdge-DocWeb/build/miragedge.top"
+STAGE="/www/MiragEdge/MiragEdge-DocWeb/build/.site-stage"
+rm -rf "$STAGE" && mkdir -p "$STAGE"
+tar -xzf /tmp/site.tar.gz -C "$STAGE"
+rsync -a --delete --delay-updates "$STAGE/" "$DEST/"
+rm -rf "$STAGE" /tmp/site.tar.gz
+EOF
+```
+
+回滚后 HTML 需等 `s-maxage=60` 自然过期，或在 ESA 控制台刷新；
+`/version.json`、`/data/**`、`*.md`、`llms*.txt` 是 no-store，无需刷新。

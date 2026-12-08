@@ -13,7 +13,7 @@ fwindemiko
 build
 
 # 源站 nginx 访问/错误日志（docker-compose bind mount 到宿主机，运行时产物，不入库）
-logs/
+/logs/
 
 # Test output
 coverage/

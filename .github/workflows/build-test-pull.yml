@@ -147,6 +147,7 @@ jobs:
             # 等未定义变量，SNAPSHOT 变成 "/"，回滚时 find "$DEST" 会删光站点。
             # REMOTE_TMP 通过位置参数传入，不依赖变量展开。
             set -euo pipefail
+            : "${1:?missing REMOTE_TMP}"
             REMOTE_TMP="$1"
             # ════════════════════════════════════════════════════════════
             # 原子化部署 + 可回滚
@@ -237,6 +238,8 @@ jobs:
                 echo "📸 已创建回滚快照：$SNAPSHOT"
               else
                 echo "⚠️ 硬链接快照失败（跨文件系统或权限问题），本次部署无回滚保障"
+                # cp -al 中途失败会留下半成品目录，必须清掉，否则残留会被当成有效快照
+                assert_snapshot_safe && rm -rf "$SNAPSHOT"
                 SNAPSHOT=""
               fi
             fi
