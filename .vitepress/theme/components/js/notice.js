@@ -115,14 +115,14 @@ export function showAestheticNotice() {
         opacity: 0.9;
       }
       .notice-content a {
-        color: #E56464;
+        color: var(--vp-c-brand);
         text-decoration: none;
         font-weight: 500;
         border-bottom: 1px solid transparent;
         transition: border-bottom 0.2s;
       }
       .notice-content a:hover {
-        border-bottom-color: #E56464;
+        border-bottom-color: var(--vp-c-brand);
       }
       .close-button {
         position: absolute;

@@ -26,7 +26,7 @@
 .dark {
   /* 深色模式下的 Spotlight 风格 */
   --vp-local-search-bg: #1C1C1E; /* iOS 深色弹窗标准色 */
-  --vp-local-search-result-selected-bg: rgba(224, 82, 82, 0.15); /* 深色模式选中项背景 */
+  --vp-local-search-result-selected-bg: color-mix(in srgb, var(--vp-c-brand-1) 15%, transparent); /* 深色模式选中项背景 */
   --vp-local-search-highlight-text: var(--vp-c-brand-1); /* 深色模式关键词高亮文字 */
 }
 
