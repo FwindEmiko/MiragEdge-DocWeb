@@ -2,13 +2,20 @@
  * @file lightbox.css
  * @brief 图片查看器（Lightbox）样式
  * @description 图片点击放大查看器的容器、控件、动画与移动端适配
- *              复用全站动画 token（--ease-out-expo / --duration-slow 等）与品牌色（#E05252）
+ *              复用全站动画 token（--ease-out-expo / --duration-slow 等）。
+ *              强调色用灯箱专用固定 token，不跟随站点明暗主题（见下方说明）。
  */
 
 /* ==================================================
    容器与背景层
    ================================================== */
+/* 灯箱背景恒为 rgba(0,0,0,.92)，与站点明暗主题无关（无 .dark 覆盖）。
+   因此强调色必须用固定值而非主题 token：
+   主题 token 在暗色模式下会变成 #E56464/#ED7D7D/#B03030，
+   其中 #C94242 on 暗底仅 4.09:1、#B03030 仅 3.12:1，均不达 AA。
+   #FF8A8A on 暗底 ≥ 8.12:1（三种背景口径实测）。 */
 .lightbox-root {
+  --lightbox-accent: #FF8A8A;
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -102,7 +109,7 @@
   width: 36px;
   height: 36px;
   border: 2px solid rgba(255, 255, 255, 0.15);
-  border-top-color: #E05252;
+  border-top-color: var(--lightbox-accent);
   border-radius: 50%;
   animation: lightbox-spin 0.9s linear infinite;
 }
@@ -111,7 +118,7 @@
   border: none;
   animation: none;
   font-size: 32px;
-  color: #E05252;
+  color: var(--lightbox-accent);
 }
 
 .lightbox-state.is-error {
@@ -131,8 +138,8 @@
 }
 
 .lightbox-retry:hover {
-  background: rgba(224, 82, 82, 0.18);
-  border-color: rgba(224, 82, 82, 0.5);
+  background: color-mix(in srgb, var(--lightbox-accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--lightbox-accent) 50%, transparent);
 }
 
 @keyframes lightbox-spin {
@@ -222,9 +229,9 @@
 }
 
 .lightbox-btn.is-active {
-  /* 当前激活态：品牌红强调 */
-  background: rgba(224, 82, 82, 0.18);
-  color: #ff7a7a;
+  /* 当前激活态：灯箱固定强调色 */
+  background: color-mix(in srgb, var(--lightbox-accent) 18%, transparent);
+  color: var(--lightbox-accent);
 }
 
 .lightbox-btn svg {
