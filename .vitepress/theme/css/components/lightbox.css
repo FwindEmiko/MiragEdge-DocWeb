@@ -35,6 +35,13 @@
   transition: opacity var(--duration-normal) var(--ease-out-expo);
 }
 
+/* 关闭态兜底：外部直接置 state.open=false（如路由切换）时组件可能来不及卸载，
+   此时这层 fixed 全屏遮罩只剩 opacity:0，必须彻底放行指针事件，
+   否则整页点击/滚动都会被它吞掉。 */
+.lightbox-root:not(.is-open):not(.is-closing) {
+  pointer-events: none;
+}
+
 /* ==================================================
    图片舞台
    ================================================== */
@@ -419,6 +426,11 @@
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+
+  /* 加载中 spinner 是无限旋转的装饰性动画，reduced-motion 下必须彻底停掉 */
+  .lightbox-state-icon {
+    animation: none !important;
   }
 
   .lightbox-hint {

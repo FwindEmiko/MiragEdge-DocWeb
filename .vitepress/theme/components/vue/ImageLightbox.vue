@@ -9,6 +9,7 @@
       role="dialog"
       aria-modal="true"
       aria-label="图片预览"
+      tabindex="-1"
       @click.self="onBackdropClick"
       @wheel.prevent="onWheel"
       @mousedown="onMouseDown"
@@ -210,10 +211,130 @@ const currentAlt = computed(() => currentItem.value?.alt || '图片预览')
 
 const currentCaption = computed(() => currentItem.value?.caption || '')
 
-const isMobile = computed(() => {
-  if (typeof window === 'undefined') return false
-  return window.matchMedia('(max-width: 767px)').matches
-})
+// 视口宽度变化（旋转屏幕 / 缩放）后需要重新求值，故用 ref + matchMedia change 监听，
+// 而不是只在 setup 时求值一次的 computed。
+const mobileQuery = typeof window !== 'undefined'
+  ? window.matchMedia('(max-width: 767px)')
+  : null
+const isMobile = ref(false)
+function syncIsMobile() {
+  isMobile.value = !!mobileQuery?.matches
+}
+syncIsMobile()
+
+// ============ 定时器统一管理 ============
+// 组件卸载或外部关闭时必须清掉所有待执行定时器，否则回调会在卸载后继续改写 ref。
+const timers = new Set<number>()
+// 同组切换动画的单一 timer：连续快滑时复用同一个，
+// 避免早到的旧 timer 提前摘掉 slideDirection 导致动画中途掉 class。
+let slideTimer: number | null = null
+
+function later(fn: () => void, ms: number): number {
+  const id = window.setTimeout(() => {
+    timers.delete(id)
+    fn()
+  }, ms)
+  timers.add(id)
+  return id
+}
+
+function clearTimers() {
+  for (const id of timers) window.clearTimeout(id)
+  timers.clear()
+  slideTimer = null
+}
+
+// ============ 焦点管理 ============
+// dialog 打开期间把背景兄弟节点设为 inert，Tab 不会跑到 dialog 背后，
+// 与 aria-modal="true" 的声明保持一致；关闭时还原。
+const inertedEls: HTMLElement[] = []
+
+function setBackgroundInert(on: boolean) {
+  if (typeof document === 'undefined') return
+  if (on) {
+    const root = rootRef.value
+    for (const el of Array.from(document.body.children)) {
+      if (el === root || !(el instanceof HTMLElement)) continue
+      if (el.inert) continue
+      el.inert = true
+      inertedEls.push(el)
+    }
+  } else {
+    for (const el of inertedEls) el.inert = false
+    inertedEls.length = 0
+  }
+}
+
+function focusRoot() {
+  rootRef.value?.focus({ preventScroll: true })
+}
+
+function restoreFocus() {
+  const origin = state.originEl
+  if (origin && origin.isConnected && typeof origin.focus === 'function') {
+    origin.focus({ preventScroll: true })
+  }
+}
+
+function trapFocus(e: KeyboardEvent) {
+  const root = rootRef.value
+  if (!root) return
+  const focusables = Array.from(
+    root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+  if (focusables.length === 0) {
+    e.preventDefault()
+    focusRoot()
+    return
+  }
+  const first = focusables[0]
+  const last = focusables[focusables.length - 1]
+  const active = document.activeElement as HTMLElement | null
+  const inside = !!active && root.contains(active)
+  if (e.shiftKey) {
+    if (!inside || active === first) {
+      e.preventDefault()
+      last.focus()
+    }
+  } else if (!inside || active === last) {
+    e.preventDefault()
+    first.focus()
+  }
+}
+
+// ============ 外部关闭兜底 ============
+/**
+ * 外部直接置 state.open=false（如路由切换钩子调用状态级 close）时，
+ * 组件自身的退场流程不会执行：body 滚动锁不会解、DOM 不会卸载、
+ * 背景 inert 不会解除，于是残留一个 opacity:0 的全屏遮罩锁死整页。
+ * 这里补齐完整收尾，并把焦点还原到触发元素。
+ */
+function teardown() {
+  if (typeof document !== 'undefined') {
+    document.body.style.overflow = ''
+  }
+  clearTimers()
+  touchState = null
+  endDrag()
+  setBackgroundInert(false)
+  mounted.value = false
+  isClosing.value = false
+  isFlipping.value = false
+  slideDirection.value = null
+  restoreFocus()
+}
+
+watch(
+  () => state.open,
+  (open) => {
+    if (open) return
+    // 正常退场由 closeLightbox 自己收尾，这里只兜底外部关闭
+    if (isClosing.value || !mounted.value) return
+    teardown()
+  }
+)
 
 // ============ 动画时长（尊重 prefers-reduced-motion） ============
 const prefersReducedMotion = typeof window !== 'undefined'
@@ -292,9 +413,14 @@ watch(
     loading.value = true
     error.value = false
 
-    // 切换动画结束后清除 class
-    setTimeout(() => {
+    // 切换动画结束后清除 class（复用单一 timer，连续快滑不会互相抢跑）
+    if (slideTimer !== null) {
+      window.clearTimeout(slideTimer)
+      timers.delete(slideTimer)
+    }
+    slideTimer = later(() => {
       slideDirection.value = null
+      slideTimer = null
     }, ANIM_MS)
   }
 )
@@ -331,6 +457,10 @@ async function openLightbox() {
   // index watch 已在当前 tick 执行完毕，释放标志
   isOpening = false
 
+  // 焦点进入 dialog，并把背景设为 inert
+  setBackgroundInert(true)
+  focusRoot()
+
   // FLIP 入场：用 rAF 等待图片元素完成布局
   const origin = state.originEl
   if (origin) {
@@ -343,7 +473,7 @@ async function openLightbox() {
   if (!hasShownHint && !isMobile.value) {
     showHint.value = true
     hasShownHint = true
-    setTimeout(() => {
+    later(() => {
       showHint.value = false
     }, 2400)
   }
@@ -393,7 +523,7 @@ function performFlipEnter(originEl: HTMLElement) {
     img.style.opacity = '1'
 
     // 过渡结束后释放 isFlipping，让 watch 接管后续 transform 同步
-    setTimeout(() => {
+    later(() => {
       isFlipping.value = false
       if (img) img.style.transition = ''
     }, ANIM_MS)
@@ -427,7 +557,7 @@ function performFlipExit(): Promise<void> {
     img.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
     img.style.opacity = '0.4'
 
-    setTimeout(() => {
+    later(() => {
       resolve()
     }, ANIM_MS)
   })
@@ -442,6 +572,7 @@ async function closeLightbox() {
   isClosing.value = true
   closeToken = { aborted: false }
   const token = closeToken
+  endDrag()
 
   // 执行 FLIP 退场
   await performFlipExit()
@@ -452,19 +583,10 @@ async function closeLightbox() {
     return
   }
 
-  // 恢复 body 滚动
-  if (typeof document !== 'undefined') {
-    document.body.style.overflow = ''
-  }
-
-  // 触发 state close（清空数据）
+  // 触发 state close（清空数据）；watch(state.open) 因 isClosing 为真不会重复收尾
   stateClose()
 
-  // 等数据清空后再卸载 DOM
-  await nextTick()
-  mounted.value = false
-  isClosing.value = false
-  isFlipping.value = false
+  teardown()
 }
 
 function close() {
@@ -605,10 +727,17 @@ function onMouseMove(e: MouseEvent) {
   translateY.value = dragStartTranslateY + (e.clientY - dragStartY)
 }
 
-function onMouseUp() {
+// 统一收尾拖拽：鼠标在窗口外释放时 mouseup 不会触发，
+// 若不强制复位，onBackdropClick 会一直早退，背景点击再也关不掉灯箱。
+function endDrag() {
+  if (!isDragging.value) return
   isDragging.value = false
   window.removeEventListener('mousemove', onMouseMove)
   window.removeEventListener('mouseup', onMouseUp)
+}
+
+function onMouseUp() {
+  endDrag()
 }
 
 // ============ 触摸手势（移动端） ============
@@ -722,7 +851,12 @@ function onTouchEnd(e: TouchEvent) {
     // 重新同步 transform
     updateTransform()
 
+    // touchcancel 时 changedTouches 可能为空，直接收尾避免抛错
     const t = e.changedTouches[0]
+    if (!t) {
+      touchState = null
+      return
+    }
     const dx = t.clientX - touchState.startX
     const dy = t.clientY - touchState.startY
     const vy = dy / Math.max(elapsed, 1)
@@ -756,6 +890,10 @@ function onBackdropClick() {
 // ============ 键盘交互 ============
 function onKeydown(e: KeyboardEvent) {
   if (!state.open) return
+  if (e.key === 'Tab') {
+    trapFocus(e)
+    return
+  }
   switch (e.key) {
     case 'Escape':
       e.preventDefault()
@@ -793,12 +931,17 @@ function onKeydown(e: KeyboardEvent) {
 // ============ 生命周期 ============
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
+  mobileQuery?.addEventListener?.('change', syncIsMobile)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('mousemove', onMouseMove)
   window.removeEventListener('mouseup', onMouseUp)
+  mobileQuery?.removeEventListener?.('change', syncIsMobile)
+  // 卸载时清掉所有待执行定时器，避免回调在卸载后继续改写 ref
+  clearTimers()
+  setBackgroundInert(false)
   if (typeof document !== 'undefined') {
     document.body.style.overflow = ''
   }
