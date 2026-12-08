@@ -243,7 +243,15 @@ function sampleFrames(
   })
 }
 
-/** 会话缓存：避免 SPA 内多次挂载或同标签页刷新时重复探测 */
+/**
+ * 会话缓存：避免 SPA 内多次挂载或同标签页刷新时重复探测。
+ *
+ * slow 记录**不过期**：已实测掉帧的设备下次打开仍直接降级，
+ * 否则 60s 后重新探测会让它先全特效跑 ~2s（idle 400ms + 采样 1.6s）
+ * 再被关掉，形成「已知慢设备周期性闪一下重特效」。
+ * fast 记录保留 60s TTL：设备表现可能变化，且过期后会重新探测。
+ * 铁律③不变：仍然只写 sessionStorage，不写 localStorage。
+ */
 function readCache(): CacheEntry | null {
   if (!inBrowser) return null
   try {
@@ -251,7 +259,7 @@ function readCache(): CacheEntry | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as CacheEntry
     if (typeof parsed?.t !== 'number' || typeof parsed?.slow !== 'boolean') return null
-    if (Date.now() - parsed.t > SESSION_TTL_MS) {
+    if (!parsed.slow && Date.now() - parsed.t > SESSION_TTL_MS) {
       sessionStorage.removeItem(SESSION_KEY)
       return null
     }
@@ -300,14 +308,14 @@ export function initAdaptiveEffects(): () => void {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {}
   } catch {}
 
-  // 会话缓存：命中 slow 则直接落地，命中 fast 则跳过
+  // 会话缓存：命中 slow 则直接落地；命中 fast 则跳过首屏探针，
+  // 但仍要启动交互期监测（空闲流畅、滚动掉帧的设备只有交互期才暴露问题）
   const cached = readCache()
-  if (cached) {
-    if (cached.slow) {
-      applyAutoEffects(false, '本会话渲染表现不达标（会话缓存）')
-    }
+  if (cached?.slow) {
+    applyAutoEffects(false, '本会话渲染表现不达标（会话缓存）')
     return () => {}
   }
+  const skipFirstPaintProbe = !!cached
 
   let disposed = false
   const longTasks: number[] = []
@@ -339,7 +347,7 @@ export function initAdaptiveEffects(): () => void {
           if (entry.duration >= 50) longTasks.push(entry.duration)
         }
       })
-      longTaskObserver.observe({ type: 'longtask', buffered: true })
+      longTaskObserver.observe({ type: 'longtask' })
     } catch {
       longTaskObserver = null
     }
@@ -354,8 +362,10 @@ export function initAdaptiveEffects(): () => void {
         }
       })
       // 不传 durationThreshold：浏览器默认阈值（约 100ms）即可，
-      // 我们只关心真正拖慢交互的事件，且能规避 TS 版本对扩展字段的报错
-      eventObserver.observe({ type: 'event', buffered: true })
+      // 我们只关心真正拖慢交互的事件，且能规避 TS 版本对扩展字段的报错。
+      // 不传 buffered：缓冲条目包含首屏水合 / chunk 解析期间的长任务与
+      // 路由切换这类必然耗时的点击，会让正常设备被误判降级。
+      eventObserver.observe({ type: 'event' })
     } catch {
       eventObserver = null
     }
@@ -425,6 +435,13 @@ export function initAdaptiveEffects(): () => void {
 
   const run = async () => {
     if (disposed) return
+
+    // 命中 fast 缓存：首屏探针已在 60s 内跑过且通过，不再重复采样，
+    // 直接进入交互期掉帧监测（否则这 60s 内交互期监测完全不工作）
+    if (skipFirstPaintProbe) {
+      startInteractionWatch()
+      return
+    }
 
     tryObserveLongTasks()
     tryObserveInteractions()
