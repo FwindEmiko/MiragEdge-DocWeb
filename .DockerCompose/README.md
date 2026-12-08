@@ -13,30 +13,46 @@
 
 | 改了什么 | 需要执行 |
 | :--- | :--- |
-| `default.conf`、`snippets/*.conf` | `git pull` → `nginx -t` → `nginx -s reload` |
-| `Dockerfile`（如新增 COPY） | `git pull` → `docker compose up -d --build nginx` |
-| `docker-compose.yml`（挂载/端口） | `git pull` → `docker compose up -d --build nginx` |
+| `default.conf`、`snippets/*.conf`（文件已存在于容器内） | `git pull` → `nginx -t` → `nginx -s reload` |
+| `Dockerfile`（如新增 COPY） | `git pull` → `compose up -d --build nginx` → `nginx -t` → `reload` |
+| `docker-compose.yml`（挂载/端口） | `git pull` → `compose up -d --build nginx` → `nginx -t` → `reload` |
+| **新增 include 片段文件**（容器内尚不存在） | **必须先重建容器**，见下方"首次应用" |
 
-**只有 Dockerfile / compose 变更才需要重建容器**；纯 `default.conf` 与片段文件变更
-走 reload 即可（两者都是 bind mount，容器内文件随宿主更新）。
+**只有 Dockerfile / compose 变更才需要重建容器**；纯 `default.conf` 与已存在片段文件的
+变更走 reload 即可（两者都是 bind mount，容器内文件随宿主更新）。
 
-> ⚠️ 新增 `include` 片段文件时必须确认文件已存在，否则 `nginx -t` 直接失败。
-> `nginx -t` 是 fail-safe：失败时不会 reload，线上仍是旧配置。
+## 首次应用（本次审查引入的变更走这条）
 
-## 标准流程
+`default.conf` 新增了 `include /etc/nginx/snippets/security-headers.conf`。
+**旧容器里没有这个文件**（此前不存在 `snippets/` 目录），直接 `nginx -t` 会因
+include 目标缺失而失败。本次同时改了 `Dockerfile`（COPY snippets）与
+`docker-compose.yml`（新增 snippets / logs 挂载），因此首次必须重建容器：
 
 ```bash
 cd /www/MiragEdge/MiragEdge-DocWeb
 git pull
 
-# 1) 语法校验（必须先过，否则 reload 会失败并保持旧配置）
+# 1) 先重建容器：把 snippets 片段与 logs 挂载带进容器
+#    （顺序不能反：此时旧容器内没有 /etc/nginx/snippets，nginx -t 必然失败）
+cd .DockerCompose && docker compose up -d --build nginx && cd ..
+
+# 2) 重建后再校验语法
 docker exec nginx nginx -t
 
-# 2) 仅 default.conf / snippets 变更：平滑 reload，零中断
+# 3) 校验通过后 reload
 docker exec nginx nginx -s reload
+```
 
-# 3) Dockerfile / compose 变更：重建容器（有短暂重启窗口）
-cd .DockerCompose && docker compose up -d --build nginx
+> `nginx -t` 是 fail-safe：失败时不会 reload，线上仍是旧配置。
+> 但首次必须先重建，否则连校验都过不了。
+
+## 后续变更（片段文件已存在时）
+
+```bash
+cd /www/MiragEdge/MiragEdge-DocWeb
+git pull
+docker exec nginx nginx -t          # 必须先过，否则 reload 失败并保持旧配置
+docker exec nginx nginx -s reload   # 平滑 reload，零中断
 ```
 
 ## 验收
