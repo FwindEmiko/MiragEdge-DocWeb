@@ -1,0 +1,112 @@
+/*!
+ * @file radius.css
+ * @brief 连续曲率圆角（continuous curvature corners / squircle）
+ * @description 全站圆角改用超椭圆曲率，而不是正圆弧。
+ *
+ * 【为什么】
+ * 正圆弧（border-radius 的默认行为）在圆弧与直边相切处，曲率从 0 突变到 1/r，
+ * 视觉上会形成一个"折点"，圆角越大越明显。超椭圆 |x/a|ⁿ + |y/b|ⁿ = 1（n=4，
+ * 即 squircle）在切点处曲率为 0，与直边平滑衔接，这就是 Apple 设计语言里的
+ * "连续曲率圆角"，观感更柔和、更"贵"。
+ *
+ * 【怎么实现】
+ * CSS Borders Level 4 的 `corner-shape` 属性直接提供该能力：
+ *   corner-shape: squircle  等价于 superellipse(4)
+ * 这里用「全局打开 + 圆形元素显式关闭」的方式，避免逐个组件改 border-radius。
+ *
+ * 【维护约定】
+ * 1. 新增「必须保持正圆 / 非圆角矩形」的元素（头像、圆点、spinner、进度环、
+ *    正方形图标按钮、装饰性 blob），必须把选择器加进下方 OPT-OUT 名单，
+ *    否则它会被拉成超椭圆。
+ * 2. 新增普通圆角矩形元素无需任何操作，自动继承。
+ * 3. 不要在任何单个组件里写 corner-shape，统一在本文件维护。
+ *
+ * 【兼容性】
+ * corner-shape 目前由 Chromium 139+ 支持（Chrome / Edge / 部分 Android WebView）。
+ * Safari / Firefox 会忽略该声明，退化为正圆弧角 —— 属渐进增强，
+ * 不影响布局、阴影、边框与 backdrop-filter。
+ */
+
+/* ==================================================
+   圆角刻度（供新代码引用）
+   ==================================================
+   历史代码里的 4/6/8/10/12/16px 暂未批量迁移到 token，
+   避免"顺手统一"引入非预期的视觉回归。新代码请优先用这些变量。 */
+:root {
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+
+  /* 曲率形态。想更"方"可改 superellipse(3)，更"圆"可改 superellipse(5)；
+     改为 round 即回到传统正圆弧角。 */
+  --corner-shape: squircle;
+}
+
+@supports (corner-shape: squircle) {
+  /* ---------- 默认：所有元素与伪元素都用连续曲率 ---------- */
+  *,
+  *::before,
+  *::after {
+    corner-shape: var(--corner-shape);
+  }
+
+  /* ==================================================
+     OPT-OUT：必须保持正圆 / 原形，不做超椭圆变形
+     ==================================================
+     判断标准：元素的实际渲染形状是「圆」或「非圆角矩形装饰」，
+     对它施加超椭圆会明显走形。 */
+
+  /* --- 头像与圆形徽标 --- */
+  .contributor-avatar,
+  .github-badge,
+
+  /* --- 加载指示器（圆环 spinner） --- */
+  .loading-spinner,
+  .spinner,
+  .lightbox-state-icon,
+
+  /* --- 圆形图标按钮 / 圆点 --- */
+  .expand-icon,
+  .ench-id-dot,
+  .ench-tab-dot,
+  .ench-name-dot,
+  .legend-dot,
+
+  /* --- 开关滑块与迸发粒子 --- */
+  .et-thumb,
+  .et-burst,
+
+  /* --- 熔炉火焰（装饰性 blob） --- */
+  .fn-flame-core,
+  .fn-flame-inner,
+  .fn-flame-spark,
+
+  /* --- 圣诞树彩蛋页的球体 / 蝴蝶结 / 树冠 --- */
+  .light,
+  .ball,
+  .gift-bow,
+  .gift-bow::after,
+  .tree-layer,
+
+  /* --- 页脚星点（2px 圆点，靠 box-shadow 复制） --- */
+  .doc-footer::after,
+
+  /* --- 返回顶部按钮：48px 正圆 + conic-gradient 进度环 --- */
+  .back-to-top,
+  .back-to-top::before,
+
+  /* --- 灯箱正方形图标按钮：36×36 + 999px，实际是正圆 --- */
+  .lightbox-btn,
+
+  /* --- VitePress 内置：主题开关滑块与图标、Hero 背景光斑 --- */
+  .VPSwitch .check,
+  .VPSwitch .icon,
+  .VPHomeHero .image-bg {
+    corner-shape: round;
+  }
+}
