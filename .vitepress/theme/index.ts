@@ -33,6 +33,9 @@ import './css/custom.css'
 
 // 导入所有样式文件
 import './css/base/colors.css'
+// 连续曲率圆角（squircle）：必须早于各组件的 border-radius 规则导入，
+// 后续组件的 corner-shape 覆盖以本文件的 OPT-OUT 名单为准
+import './css/base/radius.css'
 import './css/layout/hero.css'
 import GithubRepoActivity from './components/vue/GithubRepoActivity.vue'
 import './css/components/animation.css'
