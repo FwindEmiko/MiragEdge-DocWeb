@@ -12,6 +12,14 @@
 
 （待补充——首次使用请在此记录本项目的架构）
 
+- 站点是纯静态 VitePress 1.6.4（Vue 3.5 + TS 5.9，Vite 6.4.6 经 pnpm override）SSG，无后端；`pnpm build` 五步固定顺序：external-watermark → generate-llms → vitepress build → watermark → generate-version
+- 主题入口 `.vitepress/theme/index.ts`：extends DefaultTheme，Layout 换成 `layout.vue`（常驻挂载以保持侧栏滚动位置），enhanceApp 全局注册 29 个组件，并用 vite alias 把 `VPNavBarExtra.vue` 替换成 `CustomNavBarExtra.vue`
+- 数据层：`theme/data/{enchantments,mc-textures,legal}.ts`（各约 69KB/4KB）+ `public/data/{todo,stellarity-trades,contributors-activity}.json`；组件数据来源共 5 种（props / 静态 TS 注册表 / fetch JSON / frontmatter / 读已渲染 DOM）
+- 性能工程三条链路：首帧前内联脚本（localStorage + deviceMemory/hardwareConcurrency/saveData + 横屏触摸）→ 水合后 rAF/longtask/event-timing 探针 → 交互期短采样；铁律是「只降不升、不写 localStorage、不覆盖用户手动偏好」
+- 部署：GH Actions（action 固定 SHA）→ tar.gz scp 到 ECS → staging 解压 + rsync 原子替换（避免 ESA 回源 404）→ nginx 源站 + 阿里云 ESA；前端 `useVersionCheck` 比对 `` 与 `/version.json` 自动刷新
+- 完整交接文档见 `docs/前端技术栈与架构说明.md`（gitignore，不参与构建）
+- 新增后端交接文档 `docs/后端技术栈与架构说明.md`（gitignore，不参与构建）：结论是本站无应用后端，"后端"= nginx 源站 + 阿里云 ESA + GH Actions 发布；含缓存矩阵、数据契约、回滚、容器旁挂服务、演进方案与待确认清单。
+
 ## 约定/规范
 
 - 全站术语唯一写法定死在 `docs/文档站全量重构261016/13-术语表.md`：烬域/繁星（禁 incendium/stellarity 出现在**正文可见文字**）、灵叶/块币/星痕石、21 个玩家功能名。已裁决的「一名多写」：`fec-armor`→**体型装备**、`emc-shop`→**方块银行**（`plugins/building-tools.md` 的「建材等价交换」小节是同一系统的重复，不是第二个功能）
@@ -28,6 +36,8 @@
 - **`/features/` 重定向碰撞（全量重构阶段 0 实测确认，未修）**：`legacy-redirects.ts` 的 `prefixRules` 含 `['/features','/play']`，`generateBundle()` 会为每个现存 `/play/**` 路由反推并 `emitFile` 出重定向存根。实测 `dist/features/` 下 **211 个 html 全是「页面已迁移」存根**，`dist/features/index.html` 是存根**而不是**真实页 → **存根覆盖真实页**。根因：存根经 VitePress 的 `fs.writeFile` 落盘，而页面不进 Rollup bundle，故**无警告、退出码 0**。既有缺陷佐证：`dist/plugins/custom/sky-elytra.html` 是真实页，同路径 `.../index.html` 仍是存根。裁决：保留 `/features/`（删该前缀规则会一次丢掉 106 条旧 `/features/*` 路由），但必须加「`from` 已是当前真实页路由则不生成存根」的通用守卫
 - **`plugins/` → `/features/` 改名必须同批修改 4 个非 md 文件**，漏改会让 `pnpm test` 直接变红：`scripts/generate-llms.mjs`（`SECTIONS` 的 `plugins`）、`.vitepress/test/config/config.test.ts:120`、`.vitepress/test/unit/scripts/generate-llms.test.mts:407`、`.vitepress/theme/components/vue/NotFound.vue:59`
 - **全站没有 `` / `` / `` / ``**：纲领 §8.2 把它们列为「候选组件」，实测 `theme/components/vue/` 下不存在。所以「超 18 KB 改组件」这条路径当前无法落地，7 个超重页只能走拆页
+- 条款页统一用 `pageClass: legal-page` + `LegalHero`/`LegalDocGrid`；条款中心 `legal-hub` 在 ≥960px 加宽到 760 且 `aside: false`，正文页保持 688 阅读行长；小字强调色用 `--legal-accent-strong`（浅色 #B03030 / 深色 #FCA5A5），实心胶囊用 `--legal-accent-fill`（#B03030 / #C94242）保证白字对比度
+- 全局条款入口只放在页脚 `doc-footer-legal`（条款中心/用户协议/隐私/免责/版权/未成年人/联系我们），不加入顶部导航与侧栏；legal 为页脚专用分区，`audit-doc-routes` 对 legal 跳过侧栏要求但仍审计站内链接，`refactor-check-orphan-sidebar` 跳过 legal；不要在 account/rules/welcome/review 等其他页面另加入口
 
 ## 模块/组件
 
@@ -35,9 +45,17 @@
 - useAdaptiveEffects（.vitepress/theme/composables/）：自适应性能探针，采样 rAF 帧间隔 + PerformanceObserver(longtask/event) + 静态信号，判定后经 applyAutoEffects 落地；sessionStorage 缓存 60s（miragedge-effects-auto）；探针通过后启动交互期掉帧监测（scroll/touchmove/wheel 短采样，isInteractionJank），捕捉「空闲满帧、交互掉帧」的设备
 - layout.vue onMounted 依次调用 initEffectsToggleState → initAdaptiveEffects，onUnmounted 时调用返回的 cleanup
 - VillagerTradeNav.vue（.vitepress/theme/components/vue/）：末地村庄交易页的「职业快速跳转 + 筛选」导航。不维护交易数据副本，而是挂载后扫描本页 `.vp-doc` 内的 h3（职业）/h4（等级）标题动态生成，页面增删职业或等级时导航自动跟随，永不与正文脱节；等级标题须含「共 N 个交易格」才能被解析。已在 theme/index.ts 全局注册
+- LegalHero / LegalDocGrid / LegalEndnote / LegalIcon（.vitepress/theme/components/vue/）：条款页统一页头、卡片网格、版本尾注与内联图标；数据源 `.vitepress/theme/data/legal.ts`，条款正文在 `legal/`，共享样式 `.vitepress/theme/css/legal/legal.css`
 
 ## 踩坑记录
 
+- **ECS 上的 nginx 容器是线上源站，绝不能当「旧发布副本」处置**（2026-10-22 排查 CVE-2026-15176/97205/93479 时实测）：`20.20.20.1` 上 compose 项目 `dockercompose` 的 `nginx` 容器跑 **nginx 1.25.5**，是 `miragedge.top` 的**源站**，ESA 边缘回源打到它 —— 访问日志当天持续有真实页面 `200`（`/developer/.../input-lock.html` 等）、referer 均为 `https://miragedge.top/`。**判「还用不用」不能看安全组**：5173/5174 未对外放行是**故意的**（流量走 CDN），端口不对外 ≠ 废弃。静态站源目录 `build/miragedge.top` 是 Windows 侧构建产物同步过来的，mtime 会随发布更新（不是「几个月没动」）
+- **ECS nginx 三处「文件写的」≠「实际跑的」，排查必须以运行时为准**：① Dockerfile 写 `FROM nginx:1.27-alpine`，实际镜像是 5 个月前构建的 `dockercompose-nginx`，里面是 **1.25.5**；② `default.conf` 是 **bind mount**（`./default.conf:/etc/nginx/conf.d/default.conf:ro`）进容器的，不是靠 Dockerfile 的 `COPY` 生效，改 Dockerfile 不改运行配置；③ **运行中的 nginx 加载的是启动时的旧配置**：master(PID 1) 仍在 `listen 88`（旧 `f.windemiko.top` PHP 站，`/web_fwindemiko` 已不存在、也没有 php 容器），而盘上 `default.conf`（9/5 版）已删掉 88 → `nginx -T` 只解析盘上文件，**不代表运行时配置**。重建容器会顺带永久丢掉 `5174→88`
+- **三条 nginx CVE 对当前配置不可触发**：`default.conf` 里 `alias`/`rewrite`/`aio`/`ssi`/`map` **全部 0 处**，nginx.conf 也无 `aio`/`ssi`，故 alias/rewrite 堆溢出、AIO+SSI UAF、map 正则溢出三条路径均不可达 —— 升级仍该做，但不必为此紧急停站
+- **ECS 上 `docker compose` 插件没装，只有 standalone `docker-compose`（v2.27.1）**：跑 `docker compose ...` 一律报 `'compose' is not a docker command`，而输出被 `tail` 吞掉时**会静默失败**（我第一次就被骗过去了）。部署命令一律用 `docker-compose build nginx` + `docker-compose up -d --no-deps nginx`（`--no-deps` 保证不惊动 `db`）。另有历史遗留 `docweb.service`（旧 Docusaurus/npm 方案），**未安装、未启用**，别误用。
+- **镜像拉取在本机长期卡死，根因是单个小 blob 而非网速**（2026-10-22 已解决并升级到 1.31.7）：`nginx:1.31.7-alpine` 共 8 层仅 27.5MB，其中**只有 3.85MB 的 Alpine 基础层 `e2de96513ba9…` 永远下不下来**（docker 报 `Download complete` 后卡住、失败即丢弃已下副本，所以每次重试都退回起点）。实测 12 个镜像站（`docker.1ms.run`/`docker.m.daocloud.io`/`docker.1panel.live`/`docker.1panel.top`/`hub.rat.dev`/`docker.ketches.cn`/`atomhub`/`docker.nju.edu.cn`/`dockerproxy.net`/`docker.1panel.top`/`dockerpull.org` 等）与 4 个 tag（`1.31-alpine`/`1.31.7-alpine`/`1.30.6-alpine`/Debian 版 `1.31.7`）全部同样卡死；连 `alpine:3.22`/`3.23` 也拉不动。**但同一个 blob 用 `curl` 带 registry token 直取是 200、8.9 秒、sha256 完全吻合** → 坏的是 docker 下载器，不是网络。
+  - **绕过手法（可复用）**：token 从 `https://docker.1ms.run/openapi/v1/auth/token?service=docker.1ms.run&scope=repository:library/nginx:pull` 取；用 `curl -L -H "Authorization: Bearer $TOK"` 逐个下 config + 所有 layer blob 并 **sha256 逐个校验**；然后组装成 **docker-archive** 格式（`manifest.json` + `.json` + 每层 gunzip 成 `.tar`）再 `docker load -i`。**注意 docker 26 `docker load` 不认 OCI layout（`index.json`/`blobs/`），必须转 docker-archive**；urllib 直取会在 302 跳 CDN 时因携带 Authorization 而 403，用 curl 即可。
+  - 本地 `nginx:alpine` 只有 **1.31.4**（低于 1.31.7 修复线，不能顶）。`docker pull ... | tail` 时 `$?` 是 tail 的退出码，**必须单独取 docker 的 rc** 才会发现失败
 - **VitePress 多 sidebar：页面落在所有前缀外就完全不渲染侧栏**（全量重构上线后站主发现）：`themeConfig.sidebar` 是「路径前缀 → 侧栏数组」的映射，页面路由不匹配任何前缀时**侧栏整块不见**（不是显示默认侧栏）。重构把 `start/community/` 提级成顶层 `/community/` 时只改了 nav 与 URL、漏加 `/community/` 块，于是社区 6 页全没侧栏。**改分区结构时必须同步加 sidebar 块**。
   - 正向检查（`pnpm audit:routes`：sidebar 里的链接是否有效）**查不出**这类整区缺侧栏，需要**反向检查**：每个页面路由是否落在某个前缀内 → `scripts/refactor-check-orphan-sidebar.mjs`。
   - `audit-doc-routes.mjs` 的判重必须**按 sidebar 块内部**判，不能跨块全局比对——`/` 块与 `/community/` 块都需要社区首页入口，这是正常的。
@@ -53,7 +71,15 @@
 - **YAML frontmatter 的值含冒号会直接让 build 失败**：`description: … 上下文调用 :: 的写法`、`description: … 含 fs:time 时间 …` 会让 YAML 把值解析成嵌套映射，报 `YAMLException`。**凡 `title`/`description` 值里出现 `:` 一律加英文双引号**。
 - **`git rm` 对已修改文件需要 `-f`**，否则报 `the following file has local modifications`。
 - CI 的「依赖漏洞扫描 (osv-scanner)」是**门禁**：它失败会跳过同 job 的「构建/打包」，进而 deploy 永不执行，站点长期停在旧版本。排查 CI 失败先看失败的是哪个 step，别默认是代码问题
-- 无 Docker 时复刻 osv-scanner 门禁：脚本解析 `pnpm-lock.yaml` 的 snapshot 段（**注意 v9 格式里 `@scope/name` 是带引号的**，正则不兼容引号会漏掉整个 scope 包），逐个 POST 到 `https://api.osv.dev/v1/querybatch`，再扣掉 `osv-scanner.toml` 里已 ignore 的 id。这套复刻能给出与 CI 完全一致的清单
+- 无 Docker 时复刻 osv-scanner 门禁：脚本解析 `pnpm-lock.yaml` 的 snapshot 段（**注意 v9 格式里 `@scope/name` 是带引号的**，正则不兼容引号会漏掉整个 scope 包），逐个 POST 到 `https://api.osv.dev/v1/querybatch`，再扣掉 `osv-scanner.toml` 里已 ignore 的 id。这套复刻能给出与 CI 完全一致的清单。**该脚本已固化在仓库里：`pnpm run audit:deps`（`scripts/check-deps-osv.mjs`），推送前先跑它，别只靠 CI 才发现**
+- **2026-11-10 依赖门禁彻底清零（24 条 → 0 条，不再靠 ignore 名单）**。关键在于分清「真修」与「顶版本」两类手段，且**顶版本前必须核对 peer 范围**：
+  - vite 5.4.21 的 5 条 GHSA 只修到 6.4.4，而那是 vitepress 1.6.4 自己声明的 `^5.4.14`。实测 `@vitejs/plugin-vue@5.2.4` peer 为 `^5.0.0 || ^6.0.0`、`vitest@4.1.12` peer 为 `^6.0.0 || ^7.0.0 || ^8.0.0`，两者都吃 6.x → 用 `pnpm-workspace.yaml` 的 `overrides: vite: "6.4.6"` 顶掉，esbuild 也随之从 0.21.5 升到 0.25.12。**这是目前对 vitepress 1.6.4 唯一可行的修法**（等 2.0 稳定版才是正解）
+  - dompurify / follow-redirects 本来就有修复版本落在原声明范围内（mermaid 声明 `^3.3.3`、axios 1.21.1 声明 `^1.16.2`），只是 lockfile 钉在旧版本 —— 升 mermaid 的 dompurify 用 override 顶到 3.4.17，follow-redirects 先升 axios 到 1.21.1 再顶到 1.16.3
+  - glob@13 / minimatch@9,10 两条**不是靠顶版本，而是整条链根本没人用**：`@testing-library/vue` → `@vue/test-utils` → `js-beautify` → `editorconfig`/`glob`。全历史 `git log --all -S "from '@testing-library"` 为空、当前工作区也无 import，删掉三个 testing-library 包后这两条告警连同 119 个冗余包一起消失
+  - **vite 5 与 esbuild 0.21.5 一并从树上消失后，`osv-scanner.toml` 里原本 justify 的 4 条 dev-server 忽略项也失去存在理由，整个文件已删除** —— 以后再有人想靠 ignore 续命，先确认对应版本是否还在树上
+  - happy-dom 20.x 三条（含两条 HIGH）修在 21.0.4，且 20.14.6 只是部分修复 → 直接跳 21；`vue-tsc` 2.2.12 的 `@vue/language-core@2.2.12` 依赖 minimatch@9，升到 vue-tsc 3.3.14 后改用 picomatch，这条链也断了
+  - 验证口径：`pnpm run audit:deps` 归零 + `typecheck` + `test`（127 测试全过、覆盖率数字与改动前一致）+ `build`（退出码 0、1185 个 html 页与基线一致）
+- **不要用 `--frozen-lockfile` 之外的方式绕过 ERR_PNPM_LOCKFILE_CONFIG_MISMATCH**：改了 `pnpm-workspace.yaml` 的 overrides 后，必须先 `pnpm install --no-frozen-lockfile` 让 lockfile 重算 overrides 段，CI 用的 `pnpm install` 才会认
 - 升级依赖后要重跑 `pnpm run typecheck`：simple-git 4.x **移除了默认导出**，`import simpleGit from 'simple-git'` 会变成「模块对象不可调用」并报 TS2349，必须改成 `import { simpleGit } from 'simple-git'`
 - 判断某依赖能否直接删掉，用「源码 + 全历史」双重确认：`git log --all -S "from 'pkg'"` 为空且当前工作区无引用才可删。`vitepress-sidebar` 就是这样发现的——声明了但从未 import（README 里还写着它负责侧边栏，实际侧栏是 config.mts 手写的），删掉它顺带消除了灰色依赖链 argparse→sprintf-js 的无修复告警
 - 上游锁死有洞的传递依赖时，用 `pnpm-workspace.yaml` 的 `overrides`（pnpm 10 不再读 package.json#pnpm）。katex 即如此：mermaid 11/12 都声明 `^0.16.47`，而修复在 0.18.2；顶版本前先核对实际用到的 API（`renderToString(tex,{throwOnError,displayMode,output})`）并做运行时冒烟
@@ -73,6 +99,16 @@
 - 推送凭据：.env 的 GITHUB_TOKEN 是 FwindEmiko 的 fine-grained PAT（无 Contents 写权限，推主仓库 403）；实际推送用 gh hosts.yml 里 FCelestial 的 classic token（export GH_TOKEN 后走 gh api，勿在输出回显 token）
 
 ## 进行中的工作
+
+### 2026-11 · 站点合规条款中心（legal/）
+
+- 新增 7 页：`legal/index.md`（条款与隐私中心）、`terms.md`（用户协议与用户声明）、`privacy.md`（隐私政策）、`disclaimer.md`（免责声明）、`copyright.md`（版权与知识产权声明）、`minors.md`（未成年人保护与家长须知）、`contact.md`（联系我们与投诉）
+- 共享组件：`LegalHero.vue`（页头 + 文档胶囊）、`LegalDocGrid.vue`（卡片网格，`compact` 用于页尾三列）、`LegalEndnote.vue`（版本/更新/出口）、`LegalIcon.vue`（内联 SVG）；数据源 `.vitepress/theme/data/legal.ts`；样式 `.vitepress/theme/css/legal/legal.css`
+- 入口：全局页脚 `doc-footer-legal`（唯一入口，7 个链接：条款中心/用户协议/隐私/免责/版权/未成年人/联系我们）；legal 页面内部用 Hero 胶囊、中心卡片与页尾相关条款切换；不加入顶部导航、侧栏或其他页面，避免入口分散
+- 响应式：条款中心桌面 3 列卡片（760px 容器）、平板 688px 居中、手机单列 + 2×2 元信息 + 胶囊换行；正文页 688px 行长、H2 左侧品牌色竖线、打印样式、`prefers-reduced-motion`、对比度修正均已落地
+- 脚本同步：`scripts/audit-doc-routes.mjs` 增加 `legal` 与根级 `soul.md`，并对 legal 设页脚专用例外（不要求侧栏、仍审计链接）；`scripts/refactor-check-orphan-sidebar.mjs` 跳过 legal；`scripts/generate-llms.mjs` 增加 `legal` 分区并修复 index 页 `mdUrl`（保留尾斜杠，输出 `/start/index.md` 而非 `/start.md`）；测试补 `sectionCounts.legal`
+- 验证：`typecheck` 通过、`pnpm test` 220 passed、`audit:routes` 244 页通过、`llms:check` 251 文件 / legal 7 页通过、`vitepress build` 退出码 0（contributor 插件对 `star.fox@miragedge.top` 的 404 为既有现象）
+- 待站主确认的运营口径：隐私政策中的保留期限（账号注销 30 日、审核表/日志 180 日、访问日志 30 日）、15 个工作日隐私回复、7 个工作日侵权确认、安全漏洞 3 个工作日；以及文档正文「保留所有权利」与代码 Apache-2.0 的边界是否符合预期
 
 ### 2026-08 · HFcatLogin 原创插件文档（plugin-guides/hfcatlogin/）
 

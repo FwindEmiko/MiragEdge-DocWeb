@@ -1,0 +1,438 @@
+diff --git a/.DockerCompose/.env.example b/.DockerCompose/.env.example
+index 11fce6d..25dfd12 100644
+--- a/.DockerCompose/.env.example
++++ b/.DockerCompose/.env.example
+@@ -1,12 +1,13 @@
+-# Docker 环境变量配置
+-# 复制此文件为 .env 并填入实际值
+-
+-# HTTP 端口（文档站）
+-HTTP_PORT=5173
+-
+-# PHP 端口（WordPress）
+-PHP_PORT=5174
+-
+-# 数据库密码（请务必修改为强密码！）
+-DB_ROOT_PASSWORD=your_strong_root_password_here
+-DB_PASSWORD=your_strong_db_password_here
++# Docker 环境变量配置
++# 复制此文件为 .env 并填入实际值
++
++# HTTP 端口（文档站）
++HTTP_PORT=5173
++
++# 数据库配置
++MYSQL_DATABASE=fwindemiko
++MYSQL_USER=fwindemiko
++
++# 数据库密码（请务必修改为强密码！）
++DB_ROOT_PASSWORD=your_strong_root_password_here
++DB_PASSWORD=your_strong_db_password_here
+diff --git a/.DockerCompose/Dockerfile b/.DockerCompose/Dockerfile
+index cb38508..6f669e8 100644
+--- a/.DockerCompose/Dockerfile
++++ b/.DockerCompose/Dockerfile
+@@ -1,20 +1,21 @@
+-# 基础镜像：使用具体版本的 nginx Alpine 镜像（更轻量安全）
+-FROM nginx:1.25-alpine
+-
+-# 安装 wget 用于健康检查
+-RUN apk add --no-cache wget
+-
+-# 将自定义nginx配置替换容器默认的配置
+-COPY default.conf /etc/nginx/conf.d/default.conf
+-
+-# 创建健康检查文件
+-RUN echo "OK" > /usr/share/nginx/html/health
+-
+-# 暴露端口
+-EXPOSE 80 88
+-
+-# 以非 root 用户运行（增强安全性）
+-USER nginx
+-
+-# nginx 启动命令
+-CMD ["nginx", "-g", "daemon off;"]
++# 基础镜像：使用具体版本的 nginx Alpine 镜像（更轻量安全）
++FROM nginx:1.31.7-alpine
++
++# 安装 wget 用于健康检查
++RUN apk add --no-cache wget
++
++# 将自定义nginx配置替换容器默认的配置
++COPY default.conf /etc/nginx/conf.d/default.conf
++
++# 创建健康检查文件
++RUN echo "OK" > /usr/share/nginx/html/health
++
++# 暴露端口
++EXPOSE 80
++
++# 注意：nginx 需要 root 权限绑定 80 端口
++# worker 进程会自动以 nginx 用户运行
++# 如需完全非 root 运行，请改用 8080 端口
++
++# nginx 启动命令
++CMD ["nginx", "-g", "daemon off;"]
+diff --git a/.DockerCompose/default.conf b/.DockerCompose/default.conf
+index ed01808..cee381d 100644
+--- a/.DockerCompose/default.conf
++++ b/.DockerCompose/default.conf
+@@ -2,87 +2,188 @@
+ server {
+     gzip on;
+     gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
++    gzip_static on;
+ 
+     listen 80;
+     server_name miragedge.top;
+     index index.html;
+ 
++    # 所有未单独处理 location 的 404/403 统一内部重定向到 /404.html（=404 保持 404 状态码）
++    # /404.html 自身 no-store（见下方 location = /404.html），保证 404 响应不被 ESA 边缘缓存
++    error_page 404 =404 /404.html;
++    error_page 403 =404 /404.html;
++
+     # 健康检查端点
+     location /health {
+         access_log off;
+         return 200 "OK";
+     }
+ 
+-    location / {
++    # 版本探测文件：前端 useVersionCheck 以 no-store 拉取，源站与 ESA 均禁止缓存
++    # 这是 ESA 场景下"快速发现新部署"的关键，必须始终回源
++    # ──────────────────────────────────────
++    location = /version.json {
+         root /web_miragedge;
++        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        expires off;
++        access_log off;
++        try_files $uri =404;
++    }
+ 
+-        try_files $uri $uri.html $uri/ =404;
++    # ════════════════════════════════════════════════════════════════
++    # 永不缓存（no-store）—— ESA 边缘缓存兼容
++    #
++    # 阿里云 ESA 官方规则：当源站响应带 Cache-Control: no-store（或 no-cache/max-age=0）
++    # 时，ESA 节点直接 BYPASS 透传、不落缓存（前提：缓存规则为"优先遵循源站缓存策略"）。
++    # 这些文件每次构建/部署都会更新，必须让 AI 抓取与玩家实时看到最新内容，
++    # 避免部署后仍被边缘缓存命中旧版本（尤其 llms/ai-skills 供 AI 识别、日志与 TODO 数据）。
++    # ════════════════════════════════════════════════════════════════
+ 
+-        error_page 404 /404.html;
+-        error_page 403 /404.html;
++    # LLM / AI 识别索引：llms.txt 与 llms-full.txt（generate-llms.mjs 每次构建重新生成）
++    location ~* /llms(?:-full)?\.txt$ {
++        root /web_miragedge;
++        add_header Cache-Control "no-store, max-age=0" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        expires off;
++        access_log off;
++        try_files $uri =404;
++    }
+ 
+-        location ~* ^/assets/ {
+-            expires 1y;
+-            add_header Cache-Control "public, immutable";
+-        }
++    # AI 识别目录：AI Skills 技能包（skills.json / SKILL.md / 配置 / zip）
++    location ^~ /ai-skills/ {
++        root /web_miragedge;
++        add_header Cache-Control "no-store, max-age=0" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        expires off;
++        access_log off;
++        try_files $uri =404;
+     }
+ 
+-    # 安全响应头
+-    add_header X-Frame-Options "SAMEORIGIN" always;
+-    add_header X-Content-Type-Options "nosniff" always;
+-    add_header X-XSS-Protection "1; mode=block" always;
+-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+-}
++    # 更新日志数据（ChangelogFromMd 组件 fetch /logsdata.md）
++    # 以及各分区清洗版 Markdown（generate-llms.mjs 产物，供 AI 识别最新文档）
++    location ~* \.md$ {
++        root /web_miragedge;
++        add_header Cache-Control "no-store, max-age=0" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        expires off;
++        access_log off;
++        try_files $uri =404;
++    }
+ 
+-# f.windemiko.top 的配置（支持 PHP）
+-server {
+-    listen 88;
+-    server_name f.windemiko.top;
+-    client_max_body_size 100M;
+-    root /web_fwindemiko;
+-    index index.php index.html index.htm;
++    # TODO / 贡献者等 JSON 数据（TodoList 组件 fetch /data/todo.json）
++    location ^~ /data/ {
++        root /web_miragedge;
++        add_header Cache-Control "no-store, max-age=0" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        expires off;
++        access_log off;
++        try_files $uri =404;
++    }
+ 
+-    location / {
+-        try_files $uri $uri/ /index.php?$query_string;
++    # 服务器状态数据（NodeStatus / ServerStatus/json/stats.json 动态刷新）
++    location ^~ /ServerStatus/ {
++        root /web_miragedge;
++        add_header Cache-Control "no-store, max-age=0" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        expires off;
++        access_log off;
++        try_files $uri =404;
+     }
+ 
+-    location ~ \.php$ {
+-        fastcgi_pass php8:9000;
+-        fastcgi_index index.php;
+-        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+-        
+-        # 根据转发的头信息自动识别 HTTPS
+-        set $fastcgi_https off;
+-        if ($http_x_forwarded_proto = "https") {
+-            set $fastcgi_https on;
+-        }
+-        fastcgi_param HTTPS $fastcgi_https;
+-        
+-        include fastcgi_params;
++    # 404 页面本身：禁止 ESA 缓存 404 响应（部署窗口期或路由变更后不再出现"缓存 404"）
++    location = /404.html {
++        root /web_miragedge;
++        add_header Cache-Control "no-store, max-age=0" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        expires off;
++        try_files $uri =404;
+     }
+ 
+-    # 静态资源缓存
+-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
++    # 带内容 hash 的构建资源：文件名含 [hash]，内容变更 hash 必变 → 可长期 immutable
++    # VitePress 产物（js/css/字体）均在此目录
++    # 使用 ^~ 前缀匹配，优先级高于正则，且更高效
++    location ^~ /assets/ {
++        root /web_miragedge;
+         expires 1y;
+-        add_header Cache-Control "public, immutable";
++        add_header Cache-Control "public, max-age=31536000, immutable" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        access_log off;
+         try_files $uri =404;
+     }
+ 
+-    # 安全限制 - 禁止访问隐藏文件和敏感文件
+-    location ~ /\.(?!well-known).* {
+-        deny all;
++    # HTML 页面：短边缘缓存 + stale-while-revalidate
++    # - s-maxage=60         :ESA 边缘缓存 60s（部署后最多 60s 内全节点收敛）
++    # - max-age=0           :浏览器每次向 ESA 校验（走 ETag/304，不重复下载）
++    # - stale-while-revalidate=60:ESA 在回源刷新期间可返回旧副本，用户零等待
++    location ~* \.html$ {
++        root /web_miragedge;
++        add_header Cache-Control "public, max-age=0, s-maxage=60, stale-while-revalidate=60" always;
++        add_header X-Frame-Options "SAMEORIGIN" always;
++        add_header X-Content-Type-Options "nosniff" always;
++        add_header X-XSS-Protection "1; mode=block" always;
++        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++        try_files $uri =404;
+     }
+ 
+-    location ~* /(?:uploads|files)/.*\.php$ {
+-        deny all;
+-    }
++    # 根路径与其他静态资源
++    location / {
++        root /web_miragedge;
++        try_files $uri $uri.html $uri/ =404;
+ 
+-    location ~* /(\.git|wp-config\.php|readme\.html|license\.txt|install\.php) {
+-        deny all;
++        # public/ 下无 hash 资源（图片/favicon/字体/manifest）：中等缓存，避免长期陈旧
++        # 前端 useVersionCheck 检测到新版本时会 reload，作为兜底
++        location ~* \.(?:png|jpe?g|gif|webp|ico|svg|woff2?|ttf|eot|webmanifest)$ {
++            expires 1d;
++            add_header Cache-Control "public, max-age=86400" always;
++            add_header X-Frame-Options "SAMEORIGIN" always;
++            add_header X-Content-Type-Options "nosniff" always;
++            add_header X-XSS-Protection "1; mode=block" always;
++            add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++            add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
++            access_log off;
++            try_files $uri =404;
++        }
+     }
+ 
+-    # 安全响应头
++    # 安全响应头（作用于所有未在 location 内显式 add_header 的响应）
+     add_header X-Frame-Options "SAMEORIGIN" always;
+     add_header X-Content-Type-Options "nosniff" always;
+     add_header X-XSS-Protection "1; mode=block" always;
++    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
++    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+ }
++
+diff --git a/.DockerCompose/docker-compose.yml b/.DockerCompose/docker-compose.yml
+index 5b74c22..a151884 100644
+--- a/.DockerCompose/docker-compose.yml
++++ b/.DockerCompose/docker-compose.yml
+@@ -1,68 +1,48 @@
+-version: '3.8'
+-
+-services:
+-  nginx:
+-    build:
+-      context: .
+-      dockerfile: Dockerfile
+-    container_name: nginx
+-    restart: unless-stopped
+-    ports:
+-      - "${HTTP_PORT:-5173}:80"
+-      - "${PHP_PORT:-5174}:88"
+-    volumes:
+-      # WordPress 目录
+-      - /www/MiragEdge/fwindemiko:/web_fwindemiko:ro
+-      # 静态站点目录
+-      - .././build/miragedge.top:/web_miragedge:ro
+-      # Nginx 配置文件
+-      - ./default.conf:/etc/nginx/conf.d/default.conf:ro
+-    depends_on:
+-      php8:
+-        condition: service_started
+-    networks:
+-      - miragedge-network
+-    healthcheck:
+-      test: ["CMD", "wget", "-q", "--spider", "http://localhost/health"]
+-      interval: 30s
+-      timeout: 10s
+-      retries: 3
+-      start_period: 10s
+-
+-  # ---------- PHP 8-FPM 服务 ----------
+-  php8:
+-    build: ./php
+-    container_name: php8
+-    restart: unless-stopped
+-    volumes:
+-      - /www/MiragEdge/fwindemiko:/web_fwindemiko
+-    networks:
+-      - miragedge-network
+-    healthcheck:
+-      test: ["CMD-SHELL", "php-fpm8 -t || exit 1"]
+-      interval: 30s
+-      timeout: 10s
+-      retries: 3
+-
+-  db:
+-    image: mariadb:10.11
+-    container_name: db
+-    restart: unless-stopped
+-    environment:
+-      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD}"
+-      MYSQL_DATABASE: fwindemiko
+-      MYSQL_USER: fwindemiko
+-      MYSQL_PASSWORD: "${DB_PASSWORD}"
+-    volumes:
+-      - /www/MiragEdge/mysql:/var/lib/mysql
+-    networks:
+-      - miragedge-network
+-    healthcheck:
+-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+-      interval: 30s
+-      timeout: 10s
+-      retries: 3
+-
+-networks:
+-  miragedge-network:
+-    external: true
++services:
++  nginx:
++    build:
++      context: .
++      dockerfile: Dockerfile
++    container_name: nginx
++    restart: unless-stopped
++    ports:
++      - "${HTTP_PORT:-5173}:80"
++    volumes:
++      # 静态站点目录
++      - .././build/miragedge.top:/web_miragedge:ro
++      # Nginx 配置文件
++      - ./default.conf:/etc/nginx/conf.d/default.conf:ro
++    networks:
++      - miragedge-network
++    healthcheck:
++      test: ["CMD", "wget", "-q", "--spider", "http://localhost/health"]
++      interval: 30s
++      timeout: 10s
++      retries: 3
++      start_period: 10s
++
++  # ---------- MariaDB 服务 ----------
++  # FwindEmiko-Web 通过 miragedge-network 共享此数据库
++  db:
++    image: mariadb:10.11
++    container_name: db
++    restart: unless-stopped
++    environment:
++      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD}"
++      MYSQL_DATABASE: fwindemiko
++      MYSQL_USER: fwindemiko
++      MYSQL_PASSWORD: "${DB_PASSWORD}"
++    volumes:
++      - /www/MiragEdge/mysql:/var/lib/mysql
++    networks:
++      - miragedge-network
++    healthcheck:
++      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
++      interval: 30s
++      timeout: 10s
++      retries: 5
++      start_period: 30s
++
++networks:
++  miragedge-network:
++    external: true

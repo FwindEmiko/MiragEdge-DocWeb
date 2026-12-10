@@ -1,0 +1,8 @@
+container-default.conf
+dockercompose.tar.gz
+git-status.txt
+nginx-inspect.json
+nginx-T.txt
+nginx-V.txt
+ports.txt
+server-dockercompose.patch

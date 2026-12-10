@@ -10,6 +10,14 @@
 <!-- 本项目整体结构：架构、组件、技术栈、目录职责 -->
 （待补充——首次使用请在此记录本项目的架构）
 
+- 站点是纯静态 VitePress 1.6.4（Vue 3.5 + TS 5.9，Vite 6.4.6 经 pnpm override）SSG，无后端；`pnpm build` 五步固定顺序：external-watermark → generate-llms → vitepress build → watermark → generate-version
+- 主题入口 `.vitepress/theme/index.ts`：extends DefaultTheme，Layout 换成 `layout.vue`（常驻挂载以保持侧栏滚动位置），enhanceApp 全局注册 29 个组件，并用 vite alias 把 `VPNavBarExtra.vue` 替换成 `CustomNavBarExtra.vue`
+- 数据层：`theme/data/{enchantments,mc-textures,legal}.ts`（各约 69KB/4KB）+ `public/data/{todo,stellarity-trades,contributors-activity}.json`；组件数据来源共 5 种（props / 静态 TS 注册表 / fetch JSON / frontmatter / 读已渲染 DOM）
+- 性能工程三条链路：首帧前内联脚本（localStorage + deviceMemory/hardwareConcurrency/saveData + 横屏触摸）→ 水合后 rAF/longtask/event-timing 探针 → 交互期短采样；铁律是「只降不升、不写 localStorage、不覆盖用户手动偏好」
+- 部署：GH Actions（action 固定 SHA）→ tar.gz scp 到 ECS → staging 解压 + rsync 原子替换（避免 ESA 回源 404）→ nginx 源站 + 阿里云 ESA；前端 `useVersionCheck` 比对 `<meta x-build-id>` 与 `/version.json` 自动刷新
+- 完整交接文档见 `docs/前端技术栈与架构说明.md`（gitignore，不参与构建）
+- 新增后端交接文档 `docs/后端技术栈与架构说明.md`（gitignore，不参与构建）：结论是本站无应用后端，"后端"= nginx 源站 + 阿里云 ESA + GH Actions 发布；含缓存矩阵、数据契约、回滚、容器旁挂服务、演进方案与待确认清单。
+
 ## 约定/规范
 
 <!-- 项目约定：命名、风格、版本、操作习惯 -->

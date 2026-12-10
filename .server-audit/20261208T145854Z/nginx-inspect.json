@@ -1,0 +1,320 @@
+[
+    {
+        "Id": "35ce90f278d49febe97676ff8a706a2a1fe164791f4db079d3c927f7c157847f",
+        "Created": "2026-10-22T05:55:07.774702525Z",
+        "Path": "/docker-entrypoint.sh",
+        "Args": [
+            "nginx",
+            "-g",
+            "daemon off;"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 1049957,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-10-22T05:55:08.80291017Z",
+            "FinishedAt": "0001-01-01T00:00:00Z",
+            "Health": {
+                "Status": "healthy",
+                "FailingStreak": 0,
+                "Log": [
+                    {
+                        "Start": "2026-12-08T22:56:36.248657836+08:00",
+                        "End": "2026-12-08T22:56:36.305153457+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    },
+                    {
+                        "Start": "2026-12-08T22:57:06.306258821+08:00",
+                        "End": "2026-12-08T22:57:06.36200221+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    },
+                    {
+                        "Start": "2026-12-08T22:57:36.36345166+08:00",
+                        "End": "2026-12-08T22:57:36.424911274+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    },
+                    {
+                        "Start": "2026-12-08T22:58:06.426363269+08:00",
+                        "End": "2026-12-08T22:58:06.489427835+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    },
+                    {
+                        "Start": "2026-12-08T22:58:36.490305596+08:00",
+                        "End": "2026-12-08T22:58:36.549680678+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    }
+                ]
+            }
+        },
+        "Image": "sha256:4e4ad759dea613d30e1a05234b6e53fc624135226afa5ea7159787cb2c083e04",
+        "ResolvConfPath": "/var/lib/docker/containers/35ce90f278d49febe97676ff8a706a2a1fe164791f4db079d3c927f7c157847f/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/35ce90f278d49febe97676ff8a706a2a1fe164791f4db079d3c927f7c157847f/hostname",
+        "HostsPath": "/var/lib/docker/containers/35ce90f278d49febe97676ff8a706a2a1fe164791f4db079d3c927f7c157847f/hosts",
+        "LogPath": "/var/lib/docker/containers/35ce90f278d49febe97676ff8a706a2a1fe164791f4db079d3c927f7c157847f/35ce90f278d49febe97676ff8a706a2a1fe164791f4db079d3c927f7c157847f-json.log",
+        "Name": "/nginx",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/www/MiragEdge/MiragEdge-DocWeb/build/miragedge.top:/web_miragedge:ro",
+                "/www/MiragEdge/MiragEdge-DocWeb/.DockerCompose/default.conf:/etc/nginx/conf.d/default.conf:ro"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "a167d04b49fb528a3a2a732f8e9e06ca6998ba7456ad509433ea0ef1cef4e539",
+            "PortBindings": {
+                "80/tcp": [
+                    {
+                        "HostIp": "",
+                        "HostPort": "5173"
+                    }
+                ]
+            },
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": null,
+            "DnsSearch": null,
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": null,
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/asound",
+                "/proc/acpi",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/sys/firmware",
+                "/sys/devices/virtual/powercap"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "LowerDir": "/var/lib/docker/overlay2/7ff5b147bbee5fdcf82c5a36ee9d315d627afc466f536502d3f2079670d589f0-init/diff:/var/lib/docker/overlay2/son0ldk6swwrsiug138pj7fpc/diff:/var/lib/docker/overlay2/xbhfo2wtbh19q8u59vy2e9g05/diff:/var/lib/docker/overlay2/9a6cia5hshiffjp0nf289t9p1/diff:/var/lib/docker/overlay2/675a48fb4577c9a645aa2dd7b3e3e0d7b80913fbaf03bf649961dc8c514419fe/diff:/var/lib/docker/overlay2/d66e8739e9ee16b61793b7f8d2836c578ec54ba93cdb43f2e979c72777bd1813/diff:/var/lib/docker/overlay2/717e29fb95d589d8dd99fd149967d4f62b9deab53bffa4717e4f19809e90aaf4/diff:/var/lib/docker/overlay2/f21b39a491c8c0bd1467f6fe8fc39ba59b39980bb39eda6c7abc14a7a611c34f/diff:/var/lib/docker/overlay2/5f4c612b1b5c3b1fdf7ee7c29836104d6b392698b8e03aa088d47eb1dc2023f5/diff:/var/lib/docker/overlay2/e5e8a9bbf0b35611aebc93ace26bb2524db01f952f0b091148cd389a88b7c00f/diff:/var/lib/docker/overlay2/175c5e54ce759ac0fea46a6262c374473915951005a56e6b66bd0375ff07990c/diff:/var/lib/docker/overlay2/c91699f06e456b1d2c47c40446038b1896cf3577219d9b91a9996af2f489f2a1/diff",
+                "MergedDir": "/var/lib/docker/overlay2/7ff5b147bbee5fdcf82c5a36ee9d315d627afc466f536502d3f2079670d589f0/merged",
+                "UpperDir": "/var/lib/docker/overlay2/7ff5b147bbee5fdcf82c5a36ee9d315d627afc466f536502d3f2079670d589f0/diff",
+                "WorkDir": "/var/lib/docker/overlay2/7ff5b147bbee5fdcf82c5a36ee9d315d627afc466f536502d3f2079670d589f0/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/www/MiragEdge/MiragEdge-DocWeb/build/miragedge.top",
+                "Destination": "/web_miragedge",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/www/MiragEdge/MiragEdge-DocWeb/.DockerCompose/default.conf",
+                "Destination": "/etc/nginx/conf.d/default.conf",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "35ce90f278d4",
+            "Domainname": "",
+            "User": "",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "80/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "NGINX_VERSION=1.31.7",
+                "PKG_RELEASE=1",
+                "DYNPKG_RELEASE=1",
+                "NJS_VERSION=1.0.2",
+                "NJS_RELEASE=1",
+                "ACME_VERSION=0.4.1"
+            ],
+            "Cmd": [
+                "nginx",
+                "-g",
+                "daemon off;"
+            ],
+            "Healthcheck": {
+                "Test": [
+                    "CMD",
+                    "wget",
+                    "-q",
+                    "--spider",
+                    "http://localhost/health"
+                ],
+                "Interval": 30000000000,
+                "Timeout": 10000000000,
+                "StartPeriod": 10000000000,
+                "Retries": 3
+            },
+            "Image": "dockercompose-nginx",
+            "Volumes": null,
+            "WorkingDir": "/",
+            "Entrypoint": [
+                "/docker-entrypoint.sh"
+            ],
+            "OnBuild": null,
+            "Labels": {
+                "com.docker.compose.config-hash": "b1f09dfe827fd255dd142c7a50eb43fb295dc042480be3d67269aec3986355e0",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:4e4ad759dea613d30e1a05234b6e53fc624135226afa5ea7159787cb2c083e04",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "dockercompose",
+                "com.docker.compose.project.config_files": "/www/MiragEdge/MiragEdge-DocWeb/.DockerCompose/docker-compose.yml",
+                "com.docker.compose.project.working_dir": "/www/MiragEdge/MiragEdge-DocWeb/.DockerCompose",
+                "com.docker.compose.replace": "cd4bfab82039e9f654b202ab8e7485bf2d04d45dd60b6a65f10a4462fa4fe7b0",
+                "com.docker.compose.service": "nginx",
+                "com.docker.compose.version": "2.27.1",
+                "maintainer": "NGINX Docker Maintainers <docker-maint@nginx.com>"
+            },
+            "StopSignal": "SIGQUIT"
+        },
+        "NetworkSettings": {
+            "Bridge": "",
+            "SandboxID": "f7648c9ba2bd5f4e2d44beaaf9732952f6349fce6cb502549ede6dd8ed5bfa1e",
+            "SandboxKey": "/var/run/docker/netns/f7648c9ba2bd",
+            "Ports": {
+                "80/tcp": [
+                    {
+                        "HostIp": "0.0.0.0",
+                        "HostPort": "5173"
+                    },
+                    {
+                        "HostIp": "::",
+                        "HostPort": "5173"
+                    }
+                ]
+            },
+            "HairpinMode": false,
+            "LinkLocalIPv6Address": "",
+            "LinkLocalIPv6PrefixLen": 0,
+            "SecondaryIPAddresses": null,
+            "SecondaryIPv6Addresses": null,
+            "EndpointID": "",
+            "Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "MacAddress": "",
+            "Networks": {
+                "miragedge-network": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": [
+                        "nginx",
+                        "nginx"
+                    ],
+                    "MacAddress": "02:42:ac:14:00:02",
+                    "NetworkID": "a167d04b49fb528a3a2a732f8e9e06ca6998ba7456ad509433ea0ef1cef4e539",
+                    "EndpointID": "b9e7d2b23877a4737da41e4547efaf0246eff4d7684c8c61eb0905af70f6d904",
+                    "Gateway": "172.20.0.1",
+                    "IPAddress": "172.20.0.2",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DriverOpts": null,
+                    "DNSNames": [
+                        "nginx",
+                        "35ce90f278d4"
+                    ]
+                }
+            }
+        }
+    }
+]
