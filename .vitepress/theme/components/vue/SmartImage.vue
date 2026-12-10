@@ -57,6 +57,10 @@ import { withBase } from 'vitepress'
 import { useLightbox, registerToGroup, unregisterFromGroup } from '../../composables/useLightbox'
 import { normalizeCssLength } from '../../utils/cssValue'
 
+// 分组内唯一标识：同一 group 下出现多张 src 相同的图片时，
+// 仅靠 src 去重会让它们互相覆盖、互相误删，故每个实例给一个稳定 key。
+let smartImageSeq = 0
+
 export default {
   name: 'SmartImage',
 
@@ -287,6 +291,10 @@ export default {
     }
   },
 
+  created() {
+    this._groupKey = `smart-image-${++smartImageSeq}`
+  },
+
   mounted() {
     this._startImageMonitoring()
   },
@@ -332,6 +340,7 @@ export default {
         alt: this.alt || '',
         caption: this.effectiveZoomCaption,
         originEl: img,
+        key: this._groupKey,
       }, this.zoomGroup || undefined);
     },
 
@@ -414,7 +423,7 @@ export default {
 
     _unregisterFromGroup() {
       if (!this._registeredGroup || !this._registeredSrc) return
-      unregisterFromGroup(this._registeredGroup, this._registeredSrc)
+      unregisterFromGroup(this._registeredGroup, this._registeredSrc, this._groupKey)
       this._registeredGroup = null
       this._registeredSrc = null
     },
@@ -429,6 +438,7 @@ export default {
         alt: this.alt || '',
         caption: this.effectiveZoomCaption,
         originEl: img,
+        key: this._groupKey,
       });
       this._registeredGroup = this.zoomGroup
       this._registeredSrc = this.baseZoomSrc

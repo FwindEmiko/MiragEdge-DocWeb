@@ -109,7 +109,7 @@ const sortedGroups = computed(() => {
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, var(--vp-c-brand, #E05252), transparent);
+  background: linear-gradient(90deg, var(--vp-c-brand-1), transparent);
   opacity: 0.6;
   transition: opacity 0.2s ease;
 }
@@ -167,7 +167,7 @@ const sortedGroups = computed(() => {
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--vp-c-brand, #E05252);
+  color: var(--vp-c-brand-1);
   margin-top: 6px;
 }
 

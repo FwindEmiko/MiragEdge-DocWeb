@@ -13,6 +13,17 @@ export interface LightboxItem {
   caption: string
   /** 触发元素的原始 DOM 节点（用于 FLIP 入场动画） */
   originEl?: HTMLElement | null
+  /**
+   * 分组内唯一标识。同一 group 下出现多张 src 相同的图片时，
+   * 仅靠 src 去重会让它们互相覆盖、互相误删；注册方提供稳定 key 后
+   * 每个实例独立成条。缺省时回退到 src（兼容未传 key 的调用方）。
+   */
+  key?: string
+}
+
+/** 分组条目匹配键：优先用注册方提供的 key，否则回退到 src */
+function itemKey(item: LightboxItem): string {
+  return item.key || item.src
 }
 
 export interface LightboxConfig {
@@ -50,6 +61,8 @@ const state = reactive({
   items: [] as LightboxItem[],
   /** 当前索引 */
   index: 0,
+  /** 当前打开的分组名（用于切换时回查注册表拿最新 originEl） */
+  group: null as string | null,
   /** 触发元素（markRaw 避免 Vue 跟踪 DOM 节点） */
   originEl: null as HTMLElement | null,
   /** 配置 */
@@ -70,10 +83,10 @@ export function registerToGroup(group: string, item: LightboxItem): number {
     list = []
     groupRegistry.set(group, list)
   }
-  // 通过 src 去重，避免重复注册
-  const existing = list.findIndex((it) => it.src === item.src)
+  // 按 key 去重，避免同一实例重复注册；同 src 的不同实例各自成条
+  const existing = list.findIndex((it) => itemKey(it) === itemKey(item))
   if (existing >= 0) {
-    // 更新已有项的 originEl（DOM 引用可能变化）
+    // 更新已有项（originEl 等 DOM 引用可能变化）
     list[existing] = { ...list[existing], ...item }
     return existing
   }
@@ -83,12 +96,14 @@ export function registerToGroup(group: string, item: LightboxItem): number {
 
 /**
  * 从分组中移除某个图片（组件卸载时调用）
+ * @param key 注册时使用的 key；缺省时回退到按 src 匹配
  */
-export function unregisterFromGroup(group: string, src: string): void {
+export function unregisterFromGroup(group: string, src: string, key?: string): void {
   if (!group) return
   const list = groupRegistry.get(group)
   if (!list) return
-  const idx = list.findIndex((it) => it.src === src)
+  const target = key || src
+  const idx = list.findIndex((it) => itemKey(it) === target)
   if (idx >= 0) list.splice(idx, 1)
   if (list.length === 0) groupRegistry.delete(group)
 }
@@ -120,15 +135,17 @@ function open(item: LightboxItem, group?: string): void {
     const list = groupRegistry.get(group)
     if (list && list.length > 0) {
       items = list.map((it) => ({ ...it }))
-      const idx = list.findIndex((it) => it.src === item.src)
+      const idx = list.findIndex((it) => itemKey(it) === itemKey(item))
       index = idx >= 0 ? idx : 0
     }
   }
 
   state.items = items
   state.index = index
-  // markRaw 避免 Vue 把 DOM 节点变成响应式代理（会导致性能问题）
-  state.originEl = markRaw(item.originEl || null) as HTMLElement | null
+  state.group = group || null
+  // markRaw 避免 Vue 把 DOM 节点变成响应式代理（会导致性能问题）；
+  // markRaw(null) 会抛 TypeError（Object.hasOwn(null)），故必须先判空
+  state.originEl = item.originEl ? (markRaw(item.originEl) as HTMLElement) : null
   state.open = true
   state.openId++ // 递增打开信号，触发 ImageLightbox 的 watch
 }
@@ -149,33 +166,49 @@ function close(): void {
     state.items = []
     state.index = 0
     state.originEl = null
+    state.group = null
     closeTimer = null
   }, 340)
+}
+
+/**
+ * 同步当前项的 originEl：优先回查注册表拿最新 DOM 引用。
+ * open() 时 items 是注册表的浅拷贝，同页内图片重新注册后拷贝里的
+ * originEl 会过期，用它做 FLIP 会指向已离树的节点。
+ */
+function syncOriginEl(): void {
+  const item = state.items[state.index]
+  if (!item) {
+    state.originEl = null
+    return
+  }
+  let originEl = item.originEl || null
+  if (state.group) {
+    const fresh = groupRegistry.get(state.group)?.find((it) => itemKey(it) === itemKey(item))
+    if (fresh?.originEl) originEl = fresh.originEl
+  }
+  state.originEl = originEl ? (markRaw(originEl) as HTMLElement) : null
 }
 
 /** 下一张 */
 function next(): void {
   if (state.items.length === 0) return
   state.index = (state.index + 1) % state.items.length
-  // 同步 originEl 到新图片对应的注册节点（若有）
-  const item = state.items[state.index]
-  state.originEl = markRaw(item?.originEl || null) as HTMLElement | null
+  syncOriginEl()
 }
 
 /** 上一张 */
 function prev(): void {
   if (state.items.length === 0) return
   state.index = (state.index - 1 + state.items.length) % state.items.length
-  const item = state.items[state.index]
-  state.originEl = markRaw(item?.originEl || null) as HTMLElement | null
+  syncOriginEl()
 }
 
 /** 跳转到指定索引 */
 function goto(idx: number): void {
   if (idx < 0 || idx >= state.items.length) return
   state.index = idx
-  const item = state.items[state.index]
-  state.originEl = markRaw(item?.originEl || null) as HTMLElement | null
+  syncOriginEl()
 }
 
 export function useLightbox() {

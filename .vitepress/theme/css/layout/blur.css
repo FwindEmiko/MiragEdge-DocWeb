@@ -211,14 +211,42 @@ html:not(.dark) .VPNavBar.home.top {
       （Kirin/Mali 平板、老核显）滚动掉帧的主要来源之一。关闭特效时
       移除大面积的 backdrop-filter，改用更不透明的实色背景保持可读性。
    2. 触摸设备全局缩小模糊半径：即使特效开启（用户手动恢复），
-      blur 半径也降为 10px，显著降低滚动时的背景重采样成本。 */
+      blur 半径也降为 10px，显著降低滚动时的背景重采样成本。
+
+   ⚠️ 维护约束：全站每一处 backdrop-filter 都必须出现在下面这个白名单里，
+   否则关闭特效后它会残留（弱 GPU 上等于降级失效）。
+   新增玻璃效果时请同步在此登记，并同时给出不透明背景兜底。
+   白名单共 21 个选择器，覆盖：
+     导航/浮层（7）：VPNavBar、VPLocalNav、DocSearch-Button、
+       VPDocAsideOutline.has-outline、VPLocalNavOutlineDropdown .items、
+       VPMenu、VPTeamMembersItem
+     组件内类（6）：.crafting-table、.furnace、.contributor-card、
+       .qq-group-card、.mc-item-tooltip-portal、.et-track
+     灯箱（5）：.lightbox-root、.lightbox-controls、.lightbox-caption、
+       .lightbox-hint、.lightbox-zoom-indicator
+     其他（3）：mermaid 工具栏、搜索弹窗遮罩、返回顶部按钮内圈
+   ================================================== */
 html.effects-disabled .VPNavBar,
 html.effects-disabled .VPLocalNav,
 html.effects-disabled .DocSearch-Button,
 html.effects-disabled .VPDocAsideOutline.has-outline,
 html.effects-disabled .VPLocalNavOutlineDropdown .items,
 html.effects-disabled .VPMenu,
-html.effects-disabled .VPTeamMembersItem {
+html.effects-disabled .VPTeamMembersItem,
+html.effects-disabled .crafting-table,
+html.effects-disabled .furnace,
+html.effects-disabled .contributor-card,
+html.effects-disabled .qq-group-card,
+html.effects-disabled .mc-item-tooltip-portal,
+html.effects-disabled .et-track,
+html.effects-disabled .lightbox-root,
+html.effects-disabled .lightbox-controls,
+html.effects-disabled .lightbox-caption,
+html.effects-disabled .lightbox-hint,
+html.effects-disabled .lightbox-zoom-indicator,
+html.effects-disabled .vp-doc .mermaid-viewer__toolbar,
+html.effects-disabled .VPLocalSearchBox .backdrop,
+html.effects-disabled .back-to-top::before {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -233,6 +261,61 @@ html.effects-disabled.dark .VPNavBar:not(.has-sidebar):not(.home.top),
 html.effects-disabled.dark .VPNavBar.has-sidebar,
 html.effects-disabled.dark .VPLocalNav {
   background-color: rgba(28, 28, 30, 0.94) !important;
+}
+
+/* 首页首屏顶栏：原背景只有 0.18~0.3 不透明度，去掉 blur 后导航文字会直接
+   叠在极光/正文上，必须补实色（原来被 :not(.home.top) 排除在外）。 */
+html.effects-disabled .VPNavBar.home.top {
+  background: rgba(255, 255, 255, 0.94) !important;
+}
+html.effects-disabled.dark .VPNavBar.home.top {
+  background: rgba(28, 28, 30, 0.94) !important;
+}
+
+/* Flyout 菜单与「本页目录」下拉：原背景 0.82 不透明度且未在此补实色，
+   去掉 blur 后文字直接叠在未模糊的原始内容上，对比度不可控。 */
+html.effects-disabled .VPMenu,
+html.effects-disabled .VPLocalNavOutlineDropdown .items {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+}
+html.effects-disabled.dark .VPMenu,
+html.effects-disabled.dark .VPLocalNavOutlineDropdown .items {
+  background-color: rgba(28, 28, 30, 0.96) !important;
+}
+
+/* 团队页成员卡片：原背景 0.65 不透明度 */
+html.effects-disabled .VPTeamMembersItem {
+  background: rgba(255, 255, 255, 0.96) !important;
+}
+html.effects-disabled.dark .VPTeamMembersItem {
+  background: rgba(30, 30, 35, 0.96) !important;
+}
+
+/* 组件内玻璃卡片：背景原本是 0.1~0.18 的灰色半透明，去掉 blur 后会透出正文 */
+html.effects-disabled .crafting-table,
+html.effects-disabled .furnace,
+html.effects-disabled .qq-group-card {
+  background: var(--vp-c-bg-soft) !important;
+}
+
+/* 物品 tooltip 本就是深色高不透明，去掉 blur 即可 */
+html.effects-disabled .mc-item-tooltip-portal {
+  background: rgba(16, 16, 16, 0.98) !important;
+}
+
+/* ==================================================
+   SSR 预渲染产物隐藏
+   ==================================================
+   effectsEnabled 的模块默认值是 true（保证 SSR 与水合一致），
+   因此 SSR HTML 里已经输出了粒子 canvas 与首页看板娘 <img>。
+   低端设备/横屏平板首帧会先画出空 canvas + 完整看板娘图，
+   水合后 layout.vue 才用 v-if 把它们卸载 → 首帧闪动。
+   首帧前内联脚本已经给 <html> 加了 effects-disabled，
+   这里按服务端 HTML 里真实存在的类名把它们直接隐藏。 */
+html.effects-disabled .hero-particle-field,
+html.effects-disabled .ambient-particles,
+html.effects-disabled .home-companion {
+  display: none !important;
 }
 
 @media (pointer: coarse) {

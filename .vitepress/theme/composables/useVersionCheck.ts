@@ -9,11 +9,24 @@
 // 5. 任何 fetch 失败静默忽略，绝不影响正常浏览
 import { inBrowser, withBase } from 'vitepress'
 
-const VERSION_URL = withBase('/version.json')
-const VERSION_RELOAD_KEY = 'miragedge-version-reloaded-to'
+// withBase 在 Node 测试环境下不可用，且它只影响 URL 拼接，
+// 故延迟到真正发起请求时再计算，保证模块可被单测直接 import。
+const versionUrl = () => withBase('/version.json')
+const VERSION_RELOAD_KEY = 'miragedge-version-reloaded'
 const CHUNK_RELOAD_KEY = 'miragedge-chunk-reloaded'
 const CHECK_INTERVAL = 10 * 60 * 1000  // 定时检测间隔：10 分钟
 const FIRST_CHECK_DELAY = 30 * 1000    // 首次检测延迟：30s（避开首屏）
+/** 同一 (from → to) 组合两次 reload 之间的最小间隔 */
+const RELOAD_RETRY_DELAY = 10 * 60 * 1000
+/** 同一 (from → to) 组合最多 reload 次数，避免死循环 */
+const RELOAD_MAX_ATTEMPTS = 2
+
+interface ReloadMark {
+  from: string
+  to: string
+  attempts: number
+  t: number
+}
 
 /** 读取当前 HTML 注入的构建版本号 */
 function currentBuildId(): string | null {
@@ -22,23 +35,54 @@ function currentBuildId(): string | null {
   return meta?.getAttribute('content') || null
 }
 
-/** 同一 session 内已为该版本 reload 过则跳过，避免 reload 循环 */
-function shouldReload(targetId: string): boolean {
-  if (!inBrowser) return false
+function readReloadMark(): ReloadMark | null {
+  // 与 useEffectsToggle.isStaticLowEndDevice 同款守卫：单测环境下 vitepress 的
+  // inBrowser 为 undefined，故按运行时能力判断而非依赖该常量。
+  if (typeof sessionStorage === 'undefined') return null
   try {
-    if (sessionStorage.getItem(VERSION_RELOAD_KEY) === targetId) return false
-  } catch {}
-  return true
+    const raw = sessionStorage.getItem(VERSION_RELOAD_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as ReloadMark
+    if (typeof parsed?.from !== 'string' || typeof parsed?.to !== 'string') return null
+    if (typeof parsed.attempts !== 'number' || typeof parsed.t !== 'number') return null
+    return parsed
+  } catch {
+    return null
+  }
 }
 
-function markReloaded(targetId: string) {
-  try { sessionStorage.setItem(VERSION_RELOAD_KEY, targetId) } catch {}
+/**
+ * 是否允许为「当前版本 → 目标版本」这次不一致再 reload。
+ *
+ * 只按目标版本号防重会在边缘缓存未刷新时造成死路：
+ * 旧 HTML + 新 version.json → reload → 读到的仍是旧 buildId → 组合没变 →
+ * 被永久拦住，用户卡在旧 HTML 直到关标签页。
+ * 这里按 (from → to) 组合记录，并允许冷却后有限次重试，
+ * 缓存刷新后即可自愈，同时仍有上限防止死循环。
+ */
+export function shouldReload(current: string, latest: string): boolean {
+  const mark = readReloadMark()
+  if (!mark || mark.from !== current || mark.to !== latest) return true
+  if (mark.attempts >= RELOAD_MAX_ATTEMPTS) return false
+  return Date.now() - mark.t >= RELOAD_RETRY_DELAY
+}
+
+function markReloaded(current: string, latest: string) {
+  const mark = readReloadMark()
+  const attempts =
+    mark && mark.from === current && mark.to === latest ? mark.attempts + 1 : 1
+  try {
+    sessionStorage.setItem(
+      VERSION_RELOAD_KEY,
+      JSON.stringify({ from: current, to: latest, attempts, t: Date.now() } satisfies ReloadMark)
+    )
+  } catch {}
 }
 
 /** 以 no-store 拉取最新构建版本号；失败返回 null（静默） */
 async function fetchLatestBuildId(): Promise<string | null> {
   try {
-    const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, { cache: 'no-store' })
+    const res = await fetch(`${versionUrl()}?t=${Date.now()}`, { cache: 'no-store' })
     if (!res.ok) return null
     const data = await res.json()
     return typeof data?.buildId === 'string' ? data.buildId : null
@@ -55,8 +99,8 @@ async function checkOnce() {
   const latest = await fetchLatestBuildId()
   if (!latest) return               // 拉取失败，静默
   if (latest === current) return    // 已是最新
-  if (!shouldReload(latest)) return // 已为该版本 reload 过
-  markReloaded(latest)
+  if (!shouldReload(current, latest)) return // 该组合已达重试上限或仍在冷却
+  markReloaded(current, latest)
   window.location.reload()
 }
 

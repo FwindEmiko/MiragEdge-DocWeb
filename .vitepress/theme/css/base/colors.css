@@ -1,9 +1,10 @@
 /*!
  * @file colors.css
- * @brief 基础颜色变量定义 - Apple Style Optimized
- * @description 定义网站的主题色变量，包括浅色和深色模式下的品牌色及其变体
- * @author nekro-agent-doc team
- * @date 2024
+ * @brief 品牌色唯一来源
+ * @description 品牌色（珊瑚红）的色值只在本文件定义。overrides.css 只做 VitePress
+ *              映射与语义色，不再写品牌 hex —— 改品牌色请只改这里。
+ *              历史上 colors.css 与 overrides.css 各有一套品牌定义，
+ *              后加载的 overrides.css 全面覆盖前者，导致按文档改 colors.css 静默无效。
  */
 
 :root {
@@ -12,32 +13,32 @@
   --vp-c-brand-light: #FCA5A5;           /* 浅色变体，用于辅助 */
   --vp-c-brand-dark: #C94242;            /* 深色变体，用于 Hover */
   --vp-c-brand-darker: #B03030;          /* 更深色，用于 Active */
-  
+
   /* --- 关键修正：柔和背景色 (Apple Style 核心) --- */
   /* 这是一个带透明度的红色，用于侧边栏选中背景、提示框背景 */
   /* 原来的 #802424 太深了，这里改为 12% 透明度的品牌色 */
   --vp-c-brand-soft: rgba(224, 82, 82, 0.12); /* 柔和背景色 */
 
-  /* --- VitePress 标准映射 --- */
-  --vp-c-brand-1: var(--vp-c-brand);     /* brand-1: 正常状态 (Button, Link) */
-  --vp-c-brand-2: var(--vp-c-brand-dark); /* brand-2: 悬停状态 (Hover) - 浅色模式下应该变深 */
-  --vp-c-brand-3: var(--vp-c-brand-darker); /* brand-3: 激活/点击状态 (Active) - 保持一致或更深 */
+  /* --- 品牌色语义下的正文级文字 --- */
+  /* --vp-c-brand-1 在白底上只有 3.82:1、叠 brand-soft 后 3.28:1，
+     不满足 WCAG AA 的 4.5:1（14px 正文）。品牌红可作色块/边框，
+     但作正文级文字需用这一档。 */
+  --vp-c-brand-text: #B03030; /* 白底 6.34:1 / 选中底 5.45:1 */
 }
 
 .dark {
   /* --- 暗色模式下的主题色 --- */
   /* Apple 风格建议：深色模式下，主色调稍微提亮一点点，增加在黑底上的可读性 */
-  --vp-c-brand: #E05252; 
+  --vp-c-brand: #E56464;
   --vp-c-brand-light: #FCA5A5;
-  --vp-c-brand-dark: #E05252;            /* Hover 时回归原色 */
-  --vp-c-brand-darker: #C94242;
-  
+  --vp-c-brand-dark: #ED7D7D;
+  /* 暗色逐级提亮：1 #E56464 → 2 #ED7D7D → 3 #F5A3A3。
+     原值 #B03030 比 brand-1 更暗，在暗底上仅 2.71:1，active 态反而更难辨认。 */
+  --vp-c-brand-darker: #F5A3A3;
+
   /* --- 暗色模式下的柔和背景 --- */
   /* 稍微增加透明度，让它在深色背景上能显现出来 */
-  --vp-c-brand-soft: rgba(229, 100, 100, 0.16); /* 暗色模式柔和背景 */
-  
-  /* --- 暗色模式映射 --- */
-  --vp-c-brand-1: var(--vp-c-brand);
-  --vp-c-brand-2: var(--vp-c-brand-light); /* 深色模式下 Hover 通常是变亮，或者保持原色稍微变化 */
-  --vp-c-brand-3: var(--vp-c-brand);
+  --vp-c-brand-soft: rgba(229, 100, 100, 0.16);
+
+  --vp-c-brand-text: #ED7D7D; /* 暗底 6.40:1 / 选中底 5.19:1 */
 }

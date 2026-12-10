@@ -123,13 +123,22 @@ export default {
     if (inBrowser) {
       // 搜索框旧位置：路由变化前记录，用于 FLIP 动画
       let lastSearchLeft: number | null = null
+      let lastSearchAt = 0
+      // 记录超过该时长的旧位置视为陈旧（导航被取消/中断），不再用于 FLIP
+      const SEARCH_LEFT_STALE_MS = 3000
 
       // onBeforeRouteChange：路由变化前触发，此时 DOM 还是旧布局
       // 注意：VitePress 钩子是 onBeforeRouteChange（无 d），不是 onBeforeRouteChanged
       router.onBeforeRouteChange = () => {
         const navSearch = document.querySelector('.VPNavBarSearch') as HTMLElement | null
         if (navSearch) {
+          // 上一次 FLIP 的 transform 可能还在生效（320ms 后才清理），
+          // 直接量会读到被位移过的坐标，导致连续导航时 dx 算错、搜索框错位。
+          navSearch.style.transition = 'none'
+          navSearch.style.transform = ''
+          void navSearch.offsetWidth
           lastSearchLeft = navSearch.getBoundingClientRect().left
+          lastSearchAt = performance.now()
         }
         // 路由切换前关闭图片查看器，避免 Lightbox 卡在新页面上
         const { state, close: closeLightbox } = useLightbox()
@@ -150,8 +159,11 @@ export default {
         // 有sidebar→有sidebar：位置不变（|dx|<=1），不触发
         // 有sidebar↔无sidebar：位置变化，FLIP 平滑过渡
         const oldLeft = lastSearchLeft
+        const oldAt = lastSearchAt
         lastSearchLeft = null
+        lastSearchAt = 0
         if (oldLeft === null) return
+        if (performance.now() - oldAt > SEARCH_LEFT_STALE_MS) return
         nextTick(() => {
           const navSearch = document.querySelector('.VPNavBarSearch') as HTMLElement | null
           if (!navSearch) return

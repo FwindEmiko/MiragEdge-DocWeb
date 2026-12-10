@@ -426,8 +426,8 @@ const logsUrl = withBase('/develop/logs')
 .todo-subtitle {
   margin: 0 0 16px;
   padding: 12px 14px;
-  border-left: 3px solid var(--vp-c-brand, #E05252);
-  background: var(--vp-c-brand-soft, rgba(224, 82, 82, 0.08));
+  border-left: 3px solid var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 8%, transparent);
   border-radius: 4px;
   color: var(--vp-c-text-2, rgba(255,255,255,0.65));
   font-size: 13px;
@@ -535,7 +535,7 @@ const logsUrl = withBase('/develop/logs')
   flex-direction: column;
   border-radius: 10px;
   border: 1px solid var(--vp-c-divider, rgba(0,0,0,0.1));
-  border-left: 3px solid var(--accent, var(--vp-c-brand, #E05252));
+  border-left: 3px solid var(--accent, var(--vp-c-brand-1));
   background: var(--vp-c-bg-soft, rgba(0,0,0,0.02));
   padding: 0;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -671,9 +671,9 @@ const logsUrl = withBase('/develop/logs')
   font-family: inherit;
   font-size: 11px;
   font-weight: 600;
-  color: var(--vp-c-brand, #E05252);
-  background: var(--vp-c-brand-soft, rgba(224, 82, 82, 0.1));
-  border: 1px solid var(--vp-c-brand, rgba(224, 82, 82, 0.3));
+  color: var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 30%, transparent);
   border-radius: 3px;
   cursor: pointer;
   transition: filter 0.15s ease;
@@ -743,7 +743,7 @@ const logsUrl = withBase('/develop/logs')
 }
 
 .todo-footer-hint a {
-  color: var(--vp-c-brand, #E05252);
+  color: var(--vp-c-brand-1);
   text-decoration: none;
   border-bottom: 1px dashed currentColor;
 }
@@ -839,9 +839,9 @@ const logsUrl = withBase('/develop/logs')
   font-weight: 600;
   padding: 6px 16px;
   border-radius: 20px;
-  border: 1px solid var(--vp-c-brand, #E05252);
-  color: var(--vp-c-brand, #E05252);
-  background: var(--vp-c-brand-soft, rgba(224, 82, 82, 0.1));
+  border: 1px solid var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 10%, transparent);
   cursor: pointer;
   transition: filter 0.15s ease;
 }

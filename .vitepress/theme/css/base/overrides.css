@@ -1,22 +1,18 @@
 /*!
  * @file overrides.css
- * @brief 全局样式覆盖与自定义 - Apple Style with #E05252
+ * @brief 全局样式覆盖与自定义 - Apple Style
+ * @description 品牌色值只在 colors.css 定义，本文件只做 VitePress 映射与语义色覆盖
  * @description 对VitePress默认样式进行覆盖和自定义，实现Apple风格的主题定制
  * @author nekro-agent-doc team
  * @date 2024
  */
 
 :root {
-  /* --- 1. 核心品牌色定义 (Coral Red) --- */
-  --vp-c-brand-1: #E05252;
-  --vp-c-brand-2: #C94242; /* Hover 稍深 */
-  --vp-c-brand-3: #B03030; /* Active 更深 */
-  --vp-c-brand-soft: rgba(224, 82, 82, 0.12); /* 浅色背景 */
-  
-  /* 兼容旧变量名 (防止部分组件失效) */
-  --vp-c-brand: var(--vp-c-brand-1);
-  --vp-c-brand-light: #FCA5A5;
-  --vp-c-brand-dark: var(--vp-c-brand-2);
+  /* --- 1. 核心品牌色：VitePress 标准映射 ---
+     色值只在 colors.css 定义，这里只做映射，不再写品牌 hex。 */
+  --vp-c-brand-1: var(--vp-c-brand);          /* 正常状态 (Button, Link) */
+  --vp-c-brand-2: var(--vp-c-brand-dark);     /* 悬停状态 (Hover) */
+  --vp-c-brand-3: var(--vp-c-brand-darker);   /* 激活/点击状态 (Active) */
 
   /* --- 2. 语义色 (Apple Human Interface Colors) --- */
   /* Tip 使用蓝色，避免满屏红色导致视觉疲劳或误报 */
@@ -56,11 +52,11 @@
 
 /* --- 深色模式适配 --- */
 .dark {
-  --vp-c-brand-1: #E56464; /* 深色模式下稍微提亮品牌色 */
-  --vp-c-brand-2: #ED7D7D;
-  --vp-c-brand-3: #B03030;
-  --vp-c-brand-soft: rgba(229, 100, 100, 0.16);
-  
+  /* 品牌色映射（色值见 colors.css 的 .dark） */
+  --vp-c-brand-1: var(--vp-c-brand);
+  --vp-c-brand-2: var(--vp-c-brand-dark);
+  --vp-c-brand-3: var(--vp-c-brand-darker);
+
   --vp-c-tip-1: #3B82F6; /* 亮蓝 */
   --vp-c-tip-soft: rgba(59, 130, 246, 0.16);
 
@@ -110,7 +106,8 @@
 /* 将原来单纯的文字变色，改为“背景胶囊”样式 */
 .VPSidebarItem.is-active > .item > .link,
 .VPSidebarItem.is-active > .item > .text {
-  color: var(--vp-c-brand-1) !important;
+  /* brand-1 在 brand-soft 底上仅 3.28:1（暗色 4.20:1），不达 AA */
+  color: var(--vp-c-brand-text) !important;
   background-color: var(--vp-c-brand-soft);
   border-radius: 8px; /* 圆角矩形 */
   padding-left: 12px; /* 补偿视觉 */
@@ -214,7 +211,8 @@
 }
 
 .VPDocAsideOutline .outline-link.active {
-  color: var(--vp-c-brand-1) !important;
+  /* 与侧边栏选中项同构：brand-1 在 brand-soft 底上不达 AA */
+  color: var(--vp-c-brand-text) !important;
   font-weight: 600;
   background-color: var(--vp-c-brand-soft);
 }
@@ -354,8 +352,8 @@
 /* --- 6. 其他组件 --- */
 /* 代码复制按钮 */
 .vp-copy-code-button:hover {
-  background-color: var(--vp-c-brand-1) !important; /* 背景变红 */
-  color: white !important; /* 图标变白 */
+  background-color: var(--vp-c-bg-soft) !important;
+  color: var(--vp-c-text-1) !important;
   border-radius: 6px;
 }
 
@@ -441,7 +439,7 @@
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(224, 82, 82, 0.55);
+  background: rgba(142, 142, 147, 0.6);
   background-clip: padding-box;
   border: 2px solid transparent;
 }
@@ -468,7 +466,7 @@
 }
 
 .VPSidebar::-webkit-scrollbar-thumb:hover {
-  background: var(--vp-c-brand-1);
+  background: rgba(142, 142, 147, 0.55);
 }
 
 .VPSidebar {
@@ -484,7 +482,7 @@
 }
 
 .dark *::-webkit-scrollbar-thumb:hover {
-  background: rgba(229, 100, 100, 0.6);
+  background: rgba(255, 255, 255, 0.3);
   background-clip: padding-box;
 }
 
@@ -497,7 +495,7 @@
 }
 
 .dark .VPSidebar::-webkit-scrollbar-thumb:hover {
-  background: var(--vp-c-brand-1);
+  background: rgba(142, 142, 147, 0.55);
 }
 
 .dark .VPSidebar {
@@ -506,7 +504,7 @@
 
 /* ==============================================
    团队页面 (VPTeamPage) 完全重构
-   玻璃磨砂卡片 + 品牌色光环头像 + 胶囊徽章
+   玻璃磨砂卡片 + 中性光环头像 + 品牌色胶囊徽章
    ============================================== */
 
 /* 页面主标题：品牌色渐变文字 */
@@ -520,7 +518,7 @@
 
 /* 区块标题：渐变分割线 + 玻璃文字背景 */
 .VPTeamPageSection .title-line {
-  background: linear-gradient(90deg, transparent, var(--vp-c-brand-1), transparent) !important;
+  background: linear-gradient(90deg, transparent, var(--vp-c-divider), transparent) !important;
 }
 .VPTeamPageSection .title-text {
   background-color: var(--vp-c-bg) !important;
@@ -560,25 +558,25 @@
   background-color: transparent !important;
 }
 
-/* hover 效果：上浮 + 品牌色光晕 */
+/* hover 效果：上浮 + 中性投影 */
 .VPTeamMembersItem:hover {
   transform: translateY(-6px);
-  box-shadow: 0 12px 32px rgba(224, 82, 82, 0.12),
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1),
     0 4px 12px rgba(0, 0, 0, 0.06);
-  border-color: rgba(224, 82, 82, 0.2);
+  border-color: var(--vp-c-divider);
 }
 
 .dark .VPTeamMembersItem:hover {
-  box-shadow: 0 12px 32px rgba(224, 82, 82, 0.15),
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4),
     0 4px 12px rgba(0, 0, 0, 0.3);
-  border-color: rgba(224, 82, 82, 0.25);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
-/* 头像：圆角方形（与方形图片匹配）+ 品牌色光环 */
+/* 头像：圆角方形（与方形图片匹配）+ 中性光环 */
 /* 光环和上浮只在鼠标直接 hover 头像时触发，与卡片 hover 解耦 */
 .VPTeamMembersItem .avatar {
   border-radius: 16px !important;
-  box-shadow: 0 0 0 3px var(--vp-c-brand-soft),
+  box-shadow: 0 0 0 3px var(--vp-c-divider),
     0 4px 12px rgba(0, 0, 0, 0.08) !important;
   transition: box-shadow 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -590,8 +588,8 @@
 /* 头像 hover 时：上浮 + 光环增强，同步移动不分离 */
 .VPTeamMembersItem .avatar:hover {
   transform: translateY(-4px);
-  box-shadow: 0 0 0 4px rgba(224, 82, 82, 0.25),
-    0 8px 20px rgba(224, 82, 82, 0.15) !important;
+  box-shadow: 0 0 0 4px var(--vp-c-divider),
+    0 8px 20px rgba(0, 0, 0, 0.14) !important;
 }
 
 /* 名字 */

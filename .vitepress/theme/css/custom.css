@@ -80,7 +80,7 @@
   left: 0;
   height: 2.5px;
   width: 0%;
-  background: #E05252;
+  background: var(--vp-c-brand-1);
   z-index: 999;
   pointer-events: none;
 }
@@ -88,7 +88,7 @@
 /* ===== 代码块美化 ===== */
 .vp-doc div[class*='language-'] {
   border-radius: 12px !important;
-  box-shadow: 0 0 0 1px rgba(224, 82, 82, 0.06), 0 2px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 1px var(--vp-c-divider), 0 2px 12px rgba(0, 0, 0, 0.08);
   overflow: hidden;
   margin: 16px 0;
   position: relative;
@@ -100,7 +100,7 @@
 }
 
 .dark .vp-doc div[class*='language-'] {
-  box-shadow: 0 0 0 1px rgba(224, 82, 82, 0.08), 0 2px 16px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 0 0 1px var(--vp-c-divider), 0 2px 16px rgba(0, 0, 0, 0.25);
 }
 
 /* ===== 正文链接 =====
@@ -139,7 +139,7 @@
 
 /* 引用块样式：简洁左条 + 柔和底色，去除渐变和装饰 */
 .vp-doc blockquote {
-  border-left: 3px solid var(--vp-c-brand-1);
+  border-left: 3px solid var(--vp-c-divider);
   border-radius: 0 8px 8px 0;
   padding: 12px 16px 12px 20px;
   margin: 16px 0;

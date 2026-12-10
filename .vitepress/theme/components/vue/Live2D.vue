@@ -55,7 +55,7 @@ const companionImage = withBase('/title_img/icon-dis.webp')
 
 .home-companion__link:hover .home-companion__image,
 .home-companion__link:focus-visible .home-companion__image {
-  filter: drop-shadow(0 24px 30px rgba(224, 82, 82, 0.28));
+  filter: drop-shadow(0 24px 30px color-mix(in srgb, var(--vp-c-brand-1) 28%, transparent));
   transform: translateY(4px);
 }
 
