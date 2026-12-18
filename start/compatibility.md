@@ -15,7 +15,6 @@ outline: [2, 3]
 - [简单语音聊天](#简单语音聊天-simple-voice-chat) — 范围语音与全局语音
 - [苹果皮](#苹果皮-appleskin) — 显示饱食度与饱和度
 - [星辰状态条](#星辰状态条-asteorbar) — 简洁状态条与实体血条
-- [遥远地平线](#遥远地平线-distant-horizons) — 显示更远的视距
 - [聊天图片显示](#聊天图片显示-chatimage) — 聊天中显示图片
 - [音乐点播姬](#音乐点播姬-allmusic) — 服务器内点播音乐
 - [Xaero 小地图](#xaero的小地图-xaero-s-minimap) — 小地图与世界地图
@@ -75,18 +74,6 @@ outline: [2, 3]
 ::: tip 已支持
 服务器已支持该模组的数据同步。默认不同步的饱食度与饱和度也能正确显示。
 :::
-
-## 遥远地平线(Distant_Horizons)
-
-<SmartImage
-  src="/images/web_image/msreg/mod/dh.jpg"
-  maxWidth="240px"
-  caption="遥远地平线模组图标"
-/>
-
-[Modrinth 下载页](https://modrinth.com/mod/distanthorizons#download)(选择你需要的版本)
-
-客户端安装该模组后，服内显示最大 512 区块的视距范围。
 
 ## 聊天图片显示(ChatImage)
 

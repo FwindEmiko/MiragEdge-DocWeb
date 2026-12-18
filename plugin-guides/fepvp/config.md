@@ -111,11 +111,13 @@ outline: [2, 3]
 | `bet.default-stakes` | List | `[500,1000,2000,5000,10000,20000]` | 预设金额档位 |
 | `bet.allow-custom-amount` | Boolean | `true` | 允许 `/fepvp bet <金额>` 自定义金额 |
 | `bet.apply-daily-rewards` | Boolean | `false` | 押注局是否仍发每日低保（默认不发放防双收） |
-| `bet.count-elo` | Boolean | `true` | 押注局是否计入 ELO/战绩 |
+| `bet.count-elo` | Boolean | `true` | 排位房间有押注时是否结算排位分，普通押注房仍按普通单挑结算 |
 | `bet.forfeit-on-quit` | Boolean | `true` | 开局后退出 = 弃权判负（弃权方扣钱） |
 | `bet.refund-on-cancel` | Boolean | `true` | 开局前取消/强停 = 双方退押 |
 | `bet.cooldown-seconds` | Int | `0` | 个人押注局冷却（防脚本刷钱，0 = 关闭） |
 | `bet.crash-refund` | Boolean | `true` | 崩溃未完成局自动退押（false = 转人工） |
+| `bet.rake` | Double | `0.05` | 正常胜负的手续费率，以双方押金总额为基数 |
+| `bet.rake-minimum` | Long | `50` | 最低手续费，以本局货币计 |
 
 ## 方块复原说明
 
