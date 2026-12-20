@@ -284,16 +284,15 @@ jobs:
           # ════════════════════════════════════════════════════════════
           EXPECTED="${{ github.run_number }}"
           # SSH 部署目标是 dev.miragedge.top，而公开域名经由 ESA/CDN，
-          # 直接访问公开域名可能命中旧缓存或另一条源站。使用部署源站的 TLS
-          # 名称并覆盖公开 Host，既保留证书校验，也能验证公开虚拟主机的产物。
+          # 直接访问公开域名可能命中旧缓存或另一条源站。通过已认证的 SSH
+          # 在源站本机回读公开 Host，避开源站证书未覆盖别名导致的误报。
           ORIGIN_HOST="dev.miragedge.top"
-          echo ">>> 部署源站 TLS：$ORIGIN_HOST，公开 Host：miragedge.top"
+          echo ">>> 部署源站 SSH：$ORIGIN_HOST，公开 Host：miragedge.top"
           echo ">>> 期望 buildId: $EXPECTED"
           # 重试 5 次、间隔 6s，覆盖 ESA 节点传播抖动
           for i in 1 2 3 4 5; do
-            ACTUAL=$(curl -sS --max-time 20 \
-              -H 'Host: miragedge.top' \
-              "https://$ORIGIN_HOST/version.json" \
+            ACTUAL=$(ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=60 root@"$ORIGIN_HOST" \
+              "curl -k -sS --max-time 20 -H 'Host: miragedge.top' https://127.0.0.1/version.json" \
               | grep -o '"buildId":"[^"]*"' | head -1 | cut -d'"' -f4)
             echo ">>> 第 $i 次尝试，实际 buildId: ${ACTUAL:-<空>}"
             if [ "$ACTUAL" = "$EXPECTED" ]; then
