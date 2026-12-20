@@ -283,10 +283,22 @@ jobs:
           # 与每页 <meta name="x-build-id"> 同源——这里校验通过即代表线上产物已是本次构建。
           # ════════════════════════════════════════════════════════════
           EXPECTED="${{ github.run_number }}"
+          # SSH 部署目标是 dev.miragedge.top，而公开域名经由 ESA/CDN，
+          # 直接访问公开域名可能命中旧缓存或另一条源站。用部署目标的解析地址
+          # 配合公开 Host/SNI 验证同一份站点，避免把 CDN 旧版本误判成部署失败。
+          ORIGIN_HOST="dev.miragedge.top"
+          ORIGIN_IP=$(getent ahostsv4 "$ORIGIN_HOST" | awk 'NR==1{print $1}')
+          if [ -z "$ORIGIN_IP" ]; then
+            echo "❌ 无法解析部署源站：$ORIGIN_HOST"
+            exit 1
+          fi
+          echo ">>> 部署源站：$ORIGIN_HOST ($ORIGIN_IP)，公开 Host：miragedge.top"
           echo ">>> 期望 buildId: $EXPECTED"
           # 重试 5 次、间隔 6s，覆盖 ESA 节点传播抖动
           for i in 1 2 3 4 5; do
-            ACTUAL=$(curl -sS --max-time 20 https://miragedge.top/version.json \
+            ACTUAL=$(curl -sS --max-time 20 \
+              --resolve "miragedge.top:443:$ORIGIN_IP" \
+              https://miragedge.top/version.json \
               | grep -o '"buildId":"[^"]*"' | head -1 | cut -d'"' -f4)
             echo ">>> 第 $i 次尝试，实际 buildId: ${ACTUAL:-<空>}"
             if [ "$ACTUAL" = "$EXPECTED" ]; then
