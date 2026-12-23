@@ -1,6 +1,12 @@
 # pnpm 工作区设置（pnpm 10+ 不再读取 package.json#pnpm 字段，统一在此配置）
 # 说明：package.json 中的 "pnpm".overrides 自 pnpm 10 起被忽略，需迁移到本文件。
 
+# 关闭 peer 自动安装：pnpm 默认会连 vitest 的**可选** peer（jsdom）一并解析并写进
+# 锁文件，即使项目里没有任何地方用它。jsdom 23 带来 parse5 7.3.0（GHSA-wp8c-jm64-5g84），
+# 删掉 jsdom devDependency 后仍会被自动装回来。关掉后只剩 vitest 声明的可选 peer 不装：
+# jsdom（未用）、lightningcss（vite 可选 CSS 引擎，配置未启用）、search-insights（Algolia 未用）。
+autoInstallPeers: false
+
 overrides:
   js-yaml: "3.15.2"
   # katex 0.11.0–0.18.1 存在原型污染信任绕过（GHSA-238p-pmpm-9mq7，当前只有 LOW）。
@@ -24,8 +30,20 @@ overrides:
   dompurify: "3.5.0"
 
   # ws 8.21.3 存在 GHSA-37g9-w4hg-h9qr（修复于 8.23.0）。
-  # 来源是 happy-dom / jsdom / vitest 的 dev-only 测试链路，不进构建产物。
+  # 来源是 happy-dom / vitest 的 dev-only 测试链路，不进构建产物。
   ws: "8.23.0"
+
+  # ── 以下两条为 2026-12-23 依赖漏洞门禁修复 ────────────────────────────────
+
+  # es-toolkit 1.51.0 存在 GHSA-mc5p-3gj7-h877（compat/template 选项注入，
+  # 修复于 1.53.1）。来源是 mermaid 11.17.2 声明的 es-toolkit ^1.45.1，
+  # 顶到 1.54.0 落在原声明范围内，且 mermaid 产物已内联该库，仅声明层面变化。
+  es-toolkit: "1.54.0"
+
+  # 注：parse5 7.3.0（GHSA-wp8c-jm64-5g84，修复于 8.1.1）唯一来源是 jsdom 23.2.0。
+  # jsdom 在全仓库零 import、vitest environment 是 happy-dom，已删掉该 devDependency；
+  # 它作为 vitest 可选 peer 被 autoInstallPeers 自动装回，故同时在上方关闭该开关。
+  # parse5 8.x 为 ESM-only（无 require 导出），不能靠 override 顶版本（会打断 jsdom 的 CJS require）。
 
   # axios 1.21.1 声明 follow-redirects ^1.16.2，三条 GHSA 修复于 1.16.1/1.16.2。
   # 顶到 1.16.3 覆盖全部三条。
