@@ -81,6 +81,10 @@
   - **vite 5 与 esbuild 0.21.5 一并从树上消失后，`osv-scanner.toml` 里原本 justify 的 4 条 dev-server 忽略项也失去存在理由，整个文件已删除** —— 以后再有人想靠 ignore 续命，先确认对应版本是否还在树上
   - happy-dom 20.x 三条（含两条 HIGH）修在 21.0.4，且 20.14.6 只是部分修复 → 直接跳 21；`vue-tsc` 2.2.12 的 `@vue/language-core@2.2.12` 依赖 minimatch@9，升到 vue-tsc 3.3.14 后改用 picomatch，这条链也断了
   - 验证口径：`pnpm run audit:deps` 归零 + `typecheck` + `test`（127 测试全过、覆盖率数字与改动前一致）+ `build`（退出码 0、1185 个 html 页与基线一致）
+- **2026-12-23 依赖门禁再清零（2 条）**：`es-toolkit@1.51.0`（GHSA-mc5p-3gj7-h877，修在 1.53.1，来源 mermaid 11.17.2 的 `^1.45.1`）用 overrides 顶到 1.54.0；`parse5@7.3.0`（GHSA-wp8c-jm64-5g84，修在 8.1.1）唯一来源是 devDependency jsdom 23.2.0，全仓库零 import（vitest environment 是 happy-dom）→ 删依赖。
+  - **踩坑：删了 devDependency 也删不干净**——pnpm 默认 `autoInstallPeers: true` 会把 vitest 的**可选** peer `jsdom` 自动解析并写回 `pnpm-lock.yaml`，parse5 照旧在锁文件里被 osv 扫到。必须在 `pnpm-workspace.yaml` 设 `autoInstallPeers: false`（副作用：lightningcss、search-insights 这两个未启用的可选 peer 也不再自动装，锁文件 696 → 641 包）。
+  - **parse5 8.x 是 ESM-only（无 `require` 导出）**，不能对 jsdom 23 直接 override 到 8.1.1（会打断其 CJS require）。要么删 jsdom，要么把 jsdom 升到声明 `parse5 ^8.1.1` 的大版本（31.x），后者会新增一堆未使用的包。
+  - 验证口径：`pnpm run audit:deps` 归零 + `typecheck` + `test`（135 passed）+ `build` 退出码 0 + CI 部署后 buildId 校验通过
 - **不要用 `--frozen-lockfile` 之外的方式绕过 ERR_PNPM_LOCKFILE_CONFIG_MISMATCH**：改了 `pnpm-workspace.yaml` 的 overrides 后，必须先 `pnpm install --no-frozen-lockfile` 让 lockfile 重算 overrides 段，CI 用的 `pnpm install` 才会认
 - 升级依赖后要重跑 `pnpm run typecheck`：simple-git 4.x **移除了默认导出**，`import simpleGit from 'simple-git'` 会变成「模块对象不可调用」并报 TS2349，必须改成 `import { simpleGit } from 'simple-git'`
 - 判断某依赖能否直接删掉，用「源码 + 全历史」双重确认：`git log --all -S "from 'pkg'"` 为空且当前工作区无引用才可删。`vitepress-sidebar` 就是这样发现的——声明了但从未 import（README 里还写着它负责侧边栏，实际侧栏是 config.mts 手写的），删掉它顺带消除了灰色依赖链 argparse→sprintf-js 的无修复告警
